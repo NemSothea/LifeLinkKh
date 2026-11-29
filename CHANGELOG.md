@@ -20,6 +20,10 @@ Owner: PO (Sourn Savourn). The Tech Lead adds the release entry when a release i
 
 ### Security
 - Dependency fixes for open Dependabot alerts, including two high-severity ones (`joi`, `re2js`).
+- 2026-11-29: every open Dependabot alert closed (0 left). Next.js 16.4.6 fixes seven medium
+  advisories on the portal; `hono` and `fast-xml-parser` updated; `glob` and `minimatch` lifted to
+  patched majors through scoped npm `overrides` instead of downgrading `firebase-tools` (#74–#76).
+  Mobile: `geolocator` 14.1.2 and `flutter_facebook_auth` 7.3.2, checked on an Android emulator (#73).
 
 ## [1.0.1] - 2026-10-25
 
