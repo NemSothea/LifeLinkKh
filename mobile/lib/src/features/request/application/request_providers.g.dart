@@ -6,31 +6,34 @@ part of 'request_providers.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$dioRequestRepositoryHash() =>
-    r'88f2c9633116cd219ace47a08fa110957af8ee9e';
+String _$firestoreRequestRepositoryHash() =>
+    r'a04c8ec5af30c864b058b5c2a14cb349f25f22b2';
 
-/// Concrete, not the `RequestRepository` interface: `DioMatchRepository` reuses
-/// this exact instance's `detailFromJson` to parse the request embedded in a
-/// match, which is not part of the domain-facing interface below.
+/// Concrete, not the `RequestRepository` interface: `FirestoreMatchRepository` reuses this
+/// instance's `requestForMatch` (and its hospital cache) for the request in a match, which
+/// is not part of the domain-facing interface below.
 ///
-/// Copied from [dioRequestRepository].
-@ProviderFor(dioRequestRepository)
-final dioRequestRepositoryProvider = Provider<DioRequestRepository>.internal(
-  dioRequestRepository,
-  name: r'dioRequestRepositoryProvider',
-  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
-      ? null
-      : _$dioRequestRepositoryHash,
-  dependencies: null,
-  allTransitiveDependencies: null,
-);
+/// Copied from [firestoreRequestRepository].
+@ProviderFor(firestoreRequestRepository)
+final firestoreRequestRepositoryProvider =
+    Provider<FirestoreRequestRepository>.internal(
+      firestoreRequestRepository,
+      name: r'firestoreRequestRepositoryProvider',
+      debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+          ? null
+          : _$firestoreRequestRepositoryHash,
+      dependencies: null,
+      allTransitiveDependencies: null,
+    );
 
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
-typedef DioRequestRepositoryRef = ProviderRef<DioRequestRepository>;
-String _$requestRepositoryHash() => r'3549c6753377d1d9bb17d33b415161bfa4a0915e';
+typedef FirestoreRequestRepositoryRef = ProviderRef<FirestoreRequestRepository>;
+String _$requestRepositoryHash() => r'c303af98f2bfd742054c5c1167703f8bff53044f';
 
-/// See also [requestRepository].
+/// Firestore since ADR 0009 phase 3.
+///
+/// Copied from [requestRepository].
 @ProviderFor(requestRepository)
 final requestRepositoryProvider = Provider<RequestRepository>.internal(
   requestRepository,

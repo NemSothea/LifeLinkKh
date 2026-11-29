@@ -4,8 +4,8 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-# The backend targets Java 21. A machine with a newer default JDK must still build
-# on 21, so JAVA_HOME is pinned here when a 21 install can be located.
+# The Firebase emulators need Java 21+. Pinned here when a 21 install can be located, so a
+# machine whose default JDK is something else still runs them the same way CI does.
 if [ -z "${JAVA_HOME:-}" ]; then
     for candidate in \
         /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
@@ -31,14 +31,13 @@ run_step() {
     fi
 }
 
-# backend — format check, tests, coverage gate. Integration tests SKIP without Docker.
-if [ -f backend/pom.xml ]; then
-    run_step "backend" bash -c 'cd backend && ./mvnw -B verify'
-else
-    echo "⏭  backend — not scaffolded"
-fi
+# Firebase (ADR 0009): the Security Rules against the emulator. The emulator is a Java program,
+# which is why JAVA_HOME is still pinned above.
+run_step "firestore rules" bash -c 'cd firebase && npm run test:rules'
+# The portal's server functions (ADR 0010): pure, then against the Firestore + Auth emulators.
+run_step "server functions unit" bash -c 'cd frontend && npm run test:server'
+run_step "server functions emulator" bash -c 'cd frontend && npm run test:server:emulator'
 
-# web
 if [ -f frontend/package.json ]; then
     run_step "web lint" bash -c 'cd frontend && npm run lint'
     run_step "web types" bash -c 'cd frontend && npx tsc --noEmit'

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Pagination, { paginate } from '@/components/Pagination';
 import EmptyState from '@/components/EmptyState';
 import RelativeTime from '@/components/RelativeTime';
 import type { PortalRequest } from '@/lib/api/portal';
@@ -12,11 +13,14 @@ import {
     IconBell,
     IconBuilding,
     IconCheck,
-    IconChevron,
     IconDroplet,
     IconInbox,
     IconSearch,
 } from '@/components/icons';
+import { Input } from '@/components/ui/input';
+import { ChevronDown } from 'lucide-react';
+import type { CSSProperties } from 'react';
+import { useFocusTarget } from '@/components/useFocusTarget';
 
 /**
  * A request row as this list renders it, from **either** source, plus its
@@ -35,7 +39,7 @@ export type RequestViewModel = (PortalRequest | PublicRequest) & { unitsLabel: s
 type DonorViewModel = RequestViewModel['acceptedDonors'][number];
 
 /**
- * Stable within one request's donor list. `matchId` when the caller is staff; otherwise the
+ * Stable within one request's donor list. `matchId` when the caller is the admin; otherwise the
  * moment they answered, which is unique per donor on a request because one donor can accept
  * a given request only once (`request_matches_unique_pair`).
  */
@@ -71,8 +75,7 @@ const PAGE_SIZE = 15;
 const URGENCY_STYLE: Record<string, string> = {
     CRITICAL:
         'bg-red-100 text-red-800 ring-1 ring-inset ring-red-300 dark:bg-red-950/60 dark:text-red-300 dark:ring-red-800',
-    URGENT:
-        'bg-amber-100 text-amber-800 ring-1 ring-inset ring-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-800',
+    URGENT: 'bg-amber-100 text-amber-800 ring-1 ring-inset ring-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-800',
     ROUTINE:
         'bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-300 dark:bg-slate-800/60 dark:text-slate-300 dark:ring-slate-700',
 };
@@ -124,7 +127,7 @@ export default function RequestList({
     /**
      * False for a signed-out visitor reading the public board. The rows, the counts and the
      * donors are the same; only the write disappears. It is not the real control either —
-     * `SecurityConfig` refuses the POST without a staff session regardless of what renders.
+     * the `confirmDonation` Function refuses anyone without the admin claim and record regardless.
      */
     canConfirm: boolean;
     locale: string;
@@ -143,9 +146,13 @@ export default function RequestList({
             (request.hospital?.name.toLowerCase().includes(q) ?? false)
         );
     });
-    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-    const currentPage = Math.min(page, totalPages);
-    const visible = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+    const { current: currentPage, totalPages, visible } = paginate(filtered, page, PAGE_SIZE);
+    useFocusTarget(
+        'request-',
+        filtered.map((r) => r.id),
+        PAGE_SIZE,
+        setPage,
+    );
 
     function updateQuery(value: string) {
         setQuery(value);
@@ -168,27 +175,29 @@ export default function RequestList({
         <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-3">
                 <div className="relative min-w-[220px] flex-1">
-                    <IconSearch className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-black/40 dark:text-white/40" />
-                    <input
+                    <IconSearch className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
                         type="text"
                         value={query}
                         onChange={(event) => updateQuery(event.target.value)}
                         placeholder={copy.searchPlaceholder}
                         data-testid="portal-search"
-                        className="w-full rounded-full border border-black/10 bg-black/[0.02] py-2 pr-4 pl-9 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:border-white/15 dark:bg-white/[0.04]"
+                        className="rounded-full pr-4 pl-10"
                     />
                 </div>
-                <div className="flex items-center gap-1 rounded-full border border-black/10 p-1 dark:border-white/15">
+                <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-border p-1">
                     {filters.map((f) => (
                         <button
                             key={f.value}
                             type="button"
                             data-testid={`portal-filter-${f.value.toLowerCase()}`}
                             onClick={() => updateUrgency(f.value)}
-                            className={`rounded-full px-3 py-1 text-xs font-semibold tracking-wide uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                            aria-pressed={urgency === f.value}
+                            className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none ${
                                 urgency === f.value
-                                    ? (URGENCY_STYLE[f.value] ?? 'bg-brand text-white')
-                                    : 'text-black/50 hover:text-black dark:text-white/50 dark:hover:text-white'
+                                    ? (URGENCY_STYLE[f.value] ??
+                                      'bg-primary text-primary-foreground')
+                                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
                             }`}
                         >
                             {f.label}
@@ -204,9 +213,10 @@ export default function RequestList({
             ) : (
                 <>
                     <ul data-testid="portal-request-list" className="flex flex-col gap-4">
-                        {visible.map((request) => (
+                        {visible.map((request, index) => (
                             <RequestRow
                                 key={request.id}
+                                index={index}
                                 request={request}
                                 canConfirm={canConfirm}
                                 locale={locale}
@@ -214,49 +224,14 @@ export default function RequestList({
                             />
                         ))}
                     </ul>
-                    {totalPages > 1 ? (
-                        <nav
-                            aria-label={copy.pageLabel
-                                .replace('{page}', String(currentPage))
-                                .replace('{total}', String(totalPages))}
-                            className="flex items-center justify-center gap-1"
-                        >
-                            <button
-                                type="button"
-                                data-testid="portal-page-prev"
-                                disabled={currentPage === 1}
-                                onClick={() => setPage(currentPage - 1)}
-                                className="rounded-full px-3 py-1.5 text-sm font-medium text-black/70 transition-colors hover:bg-black/[0.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none disabled:opacity-30 dark:text-white/70 dark:hover:bg-white/[0.05]"
-                            >
-                                <IconChevron className="h-4 w-4 rotate-90" />
-                            </button>
-                            {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
-                                <button
-                                    key={n}
-                                    type="button"
-                                    data-testid={`portal-page-${n}`}
-                                    onClick={() => setPage(n)}
-                                    aria-current={n === currentPage ? 'page' : undefined}
-                                    className={`h-8 w-8 rounded-full text-sm font-medium tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                                        n === currentPage
-                                            ? 'bg-brand text-white'
-                                            : 'text-black/70 hover:bg-black/[0.03] dark:text-white/70 dark:hover:bg-white/[0.05]'
-                                    }`}
-                                >
-                                    {n}
-                                </button>
-                            ))}
-                            <button
-                                type="button"
-                                data-testid="portal-page-next"
-                                disabled={currentPage === totalPages}
-                                onClick={() => setPage(currentPage + 1)}
-                                className="rounded-full px-3 py-1.5 text-sm font-medium text-black/70 transition-colors hover:bg-black/[0.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none disabled:opacity-30 dark:text-white/70 dark:hover:bg-white/[0.05]"
-                            >
-                                <IconChevron className="h-4 w-4 -rotate-90" />
-                            </button>
-                        </nav>
-                    ) : null}
+                    <Pagination
+                        page={currentPage}
+                        totalPages={totalPages}
+                        total={filtered.length}
+                        pageSize={PAGE_SIZE}
+                        onChange={setPage}
+                        testIdPrefix="portal-page"
+                    />
                 </>
             )}
         </div>
@@ -276,7 +251,7 @@ function progressStyle(request: RequestViewModel): string {
         return 'bg-emerald-600/10 text-emerald-700 dark:text-emerald-400';
     }
     if (request.acceptedCount > 0) {
-        return 'bg-black/[0.04] text-black/70 dark:bg-white/10 dark:text-white/70';
+        return 'bg-black/[0.04] text-muted-foreground dark:bg-white/10';
     }
     switch (request.urgency) {
         case 'CRITICAL':
@@ -284,16 +259,18 @@ function progressStyle(request: RequestViewModel): string {
         case 'URGENT':
             return 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300';
         default:
-            return 'bg-black/[0.04] text-black/60 dark:bg-white/10 dark:text-white/60';
+            return 'bg-black/[0.04] text-muted-foreground dark:bg-white/10';
     }
 }
 
 function RequestRow({
+    index,
     request,
     canConfirm,
     locale,
     copy,
 }: {
+    index: number;
     request: RequestViewModel;
     canConfirm: boolean;
     locale: string;
@@ -303,15 +280,17 @@ function RequestRow({
 
     return (
         <li
+            id={`request-${request.id}`}
             data-testid={`portal-request-${request.id}`}
-            className={`overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow hover:shadow-md dark:bg-white/[0.03] ${
+            style={{ '--i': index } as CSSProperties}
+            className={`animate-rise overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-sm transition-shadow hover:shadow-md ${
                 isCritical
-                    ? 'border-red-300 border-l-4 border-l-brand dark:border-red-800'
-                    : 'border-black/10 dark:border-white/15'
+                    ? 'border-red-300 border-l-4 border-l-brand dark:border-red-900'
+                    : 'border-border'
             }`}
         >
             <details className="group">
-                <summary className="flex cursor-pointer list-none items-center gap-4 p-5 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-4 gap-y-3 p-4 select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:flex-nowrap sm:p-5">
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-white shadow-inner">
                         <IconDroplet className="mr-0.5 -ml-1 h-3.5 w-3.5 opacity-70" />
                         {request.patientBloodType}
@@ -323,7 +302,7 @@ function RequestRow({
                                 urgency={request.urgency}
                                 label={urgencyLabel(request.urgency, copy)}
                             />
-                            <span className="text-sm text-black/60 dark:text-white/60">
+                            <span className="text-sm text-muted-foreground">
                                 {request.unitsLabel}
                             </span>
                             {/* How old the request is, live. Staff triage on elapsed
@@ -331,19 +310,21 @@ function RequestRow({
                                 and rendered on none. */}
                             <RelativeTime
                                 iso={request.createdAt}
-                                className="text-sm text-black/50 tabular-nums dark:text-white/50"
+                                className="text-sm text-muted-foreground tabular-nums"
                             />
                         </div>
                         {request.hospital ? (
-                            <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-black/80 dark:text-white/80">
+                            <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-foreground">
                                 <IconBuilding className="h-4 w-4 text-black/40 dark:text-white/40" />
                                 {request.hospital.name}
                             </p>
                         ) : null}
                     </div>
 
-                    <div className="hidden shrink-0 items-center gap-4 text-sm tabular-nums sm:flex">
-                        <span className="flex items-center gap-1.5 text-black/60 dark:text-white/60">
+                    {/* On a phone this wraps to its own line under the hospital — it was hidden there, and
+                        "1 of 3 accepted" is the number the admin opens the card for. */}
+                    <div className="order-last flex basis-full items-center gap-3 pl-15 text-sm tabular-nums sm:order-none sm:basis-auto sm:gap-4 sm:pl-0">
+                        <span className="flex items-center gap-1.5 text-muted-foreground">
                             <IconBell className="h-4 w-4" />
                             {request.alertedCount}
                         </span>
@@ -364,15 +345,19 @@ function RequestRow({
                         </span>
                     </div>
 
-                    <IconChevron className="h-5 w-5 shrink-0 text-black/40 transition-transform duration-200 group-open:rotate-180 dark:text-white/40" />
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors group-hover:bg-secondary">
+                        <ChevronDown
+                            className="size-5 transition-transform duration-200 group-open:rotate-180"
+                            aria-hidden="true"
+                        />
+                    </span>
                 </summary>
 
-
-                <div className="border-t border-black/10 bg-black/[0.015] p-5 dark:border-white/10 dark:bg-white/[0.02]">
+                <div className="border-t border-border bg-muted/40 p-4 sm:p-5">
                     {request.acceptedDonors.length === 0 ? (
                         <p
                             data-testid={`portal-request-${request.id}-no-donors`}
-                            className="text-sm text-black/50 dark:text-white/50"
+                            className="text-sm text-muted-foreground"
                         >
                             {copy.noAcceptedDonors}
                         </p>
@@ -382,15 +367,15 @@ function RequestRow({
                                 <li
                                     key={donorKey(donor)}
                                     data-testid={`portal-donor-${donorKey(donor)}`}
-                                    className="flex flex-col gap-3 rounded-xl border border-black/10 bg-white p-3 sm:flex-row sm:items-center sm:justify-between dark:border-white/10 dark:bg-white/[0.04]"
+                                    className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
                                 >
                                     <div className="flex items-center gap-3">
-                                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/10 text-xs font-semibold dark:bg-white/10">
+                                        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-brand">
                                             {donor.displayName.charAt(0).toUpperCase()}
                                         </span>
                                         <span className="text-sm">
                                             <span className="font-medium">{donor.displayName}</span>
-                                            <span className="text-black/50 dark:text-white/50">
+                                            <span className="text-muted-foreground">
                                                 {' · '}
                                                 {donor.bloodType}
                                                 {districtLabel(donor.districtName, locale)
@@ -401,29 +386,29 @@ function RequestRow({
                                                 and rendered for none. Staff coordinating
                                                 arrivals need to see who answered an hour
                                                 ago and still has not turned up. */}
-                                            <span className="block text-xs text-black/45 dark:text-white/45">
+                                            <span className="block text-xs text-muted-foreground">
                                                 {copy.acceptedAtLabel}{' '}
                                                 <RelativeTime iso={donor.respondedAt} />
                                             </span>
                                         </span>
                                     </div>
                                     {canConfirm && 'matchId' in donor ? (
-                                    <div className="flex flex-wrap items-end gap-2">
-                                        <ConfirmDonationForm
-                                            requestId={request.id}
-                                            matchId={donor.matchId}
-                                            donorName={donor.displayName}
-                                            locale={locale}
-                                            copy={{
-                                                donatedOnLabel: copy.donatedOnLabel,
-                                                confirmDonationCta: copy.confirmDonationCta,
-                                                dialogTitle: copy.dialogTitle,
-                                                dialogBody: copy.dialogBody,
-                                                cancelCta: copy.cancelCta,
-                                                dialogConfirmCta: copy.dialogConfirmCta,
-                                            }}
-                                        />
-                                    </div>
+                                        <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-end">
+                                            <ConfirmDonationForm
+                                                requestId={request.id}
+                                                matchId={donor.matchId}
+                                                donorName={donor.displayName}
+                                                locale={locale}
+                                                copy={{
+                                                    donatedOnLabel: copy.donatedOnLabel,
+                                                    confirmDonationCta: copy.confirmDonationCta,
+                                                    dialogTitle: copy.dialogTitle,
+                                                    dialogBody: copy.dialogBody,
+                                                    cancelCta: copy.cancelCta,
+                                                    dialogConfirmCta: copy.dialogConfirmCta,
+                                                }}
+                                            />
+                                        </div>
                                     ) : null}
                                 </li>
                             ))}

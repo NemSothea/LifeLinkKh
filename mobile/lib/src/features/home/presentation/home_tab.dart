@@ -1,22 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../../l10n/app_localizations.dart';
 import '../../../core/error/failure.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/time/relative_time.dart';
 import '../../../core/widgets/retryable_failure.dart';
 import '../../donation/presentation/donation_guide_screen.dart';
 import '../../donor/application/donor_providers.dart';
 import '../../donor/domain/donor_profile.dart';
+import '../../donor/presentation/donor_profile_screen.dart';
 import '../../donor/presentation/donor_setup_screen.dart';
 import '../../donor/presentation/eligibility_card.dart';
 import '../../match/application/match_providers.dart';
 import '../../match/domain/match.dart';
 import '../../match/domain/match_response_type.dart';
 import '../../match/presentation/match_detail_screen.dart';
+import '../../notify/presentation/notification_bell.dart';
 import '../../request/application/request_providers.dart';
 import '../../request/domain/blood_request.dart';
+import '../../request/domain/request_status.dart';
 import '../../request/domain/urgency.dart';
 import '../../request/presentation/request_detail_screen.dart';
 import '../../request/presentation/request_form_screen.dart';
@@ -58,14 +63,20 @@ class HomeTab extends ConsumerWidget {
         // own while its first answer was in flight, so opening the app put two or three
         // spinners on screen at once, stacked down the list. Until every section has an
         // answer, the tab shows one; after that, a pull-to-refresh keeps the old values up.
-        bool firstLoad(AsyncValue<Object?> value) => value.isLoading && !value.hasValue;
+        // A retry after a failure is not a first load: it keeps its failed card (with a
+        // spinner on the button) rather than blanking the whole tab back to the skeleton.
+        bool firstLoad(AsyncValue<Object?> value) =>
+            value.isLoading && !value.hasValue && !value.hasError;
         final loading = firstLoad(profile) ||
             (hasDonorProfile && firstLoad(matches)) ||
             firstLoad(myRequests) ||
             firstLoad(board);
 
         return Scaffold(
-            appBar: AppBar(title: Text(l10n.appTitle)),
+            appBar: AppBar(
+                title: Text(l10n.appTitle),
+                actions: const [NotificationBell(), SizedBox(width: 4)],
+            ),
             body: SafeArea(
                 child: RefreshIndicator(
                     onRefresh: () => Future.wait([
@@ -81,17 +92,20 @@ class HomeTab extends ConsumerWidget {
                         // tab is the common case, not the edge case.
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.all(16),
+                        // A skeleton in the shape of the real tab, not a centred spinner:
+                        // the donor sees where the answer will land before it does.
                         children: loading
-                            ? const [
-                                SizedBox(height: 48),
-                                Center(
-                                    child: CircularProgressIndicator(key: Key('home-loading')),
-                                ),
-                            ]
-                            : [
+                            ? const [_HomeSkeleton(key: Key('home-loading'))]
+                            : _staggered(context, [
                             switch (profile) {
                                 AsyncValue(hasValue: true, value: final DonorProfile loaded) =>
-                                    EligibilityCard(eligibility: loaded.eligibility),
+                                    EligibilityCard(
+                                        eligibility: loaded.eligibility,
+                                        subtitle: '${loaded.bloodType.wireValue} · '
+                                            '${loaded.districtLabel(Localizations.localeOf(context).languageCode)}',
+                                        heroTag: EligibilityCard.sharedHeroTag,
+                                        onTap: () => context.push(DonorProfileScreen.path),
+                                    ),
                                 AsyncValue(hasValue: true) => _becomeADonor(context, l10n),
                                 _ => const SizedBox.shrink(),
                             },
@@ -118,12 +132,11 @@ class HomeTab extends ConsumerWidget {
                                 onPressed: () => context.push(RequestFormScreen.path),
                             ),
                             if (hasDonorProfile) ...[
-                                const SizedBox(height: 24),
-                                Text(
-                                    l10n.homeNearbyRequestsHeading,
-                                    style: Theme.of(context).textTheme.titleMedium,
+                                const SizedBox(height: AppTokens.space32),
+                                _SectionHeader(
+                                    icon: Icons.near_me_outlined,
+                                    title: l10n.homeNearbyRequestsHeading,
                                 ),
-                                const SizedBox(height: 8),
                                 switch (matches) {
                                     // Covered by `hasDonorProfile` above — kept only as a
                                     // defensive fallback if the two calls ever disagree.
@@ -133,6 +146,7 @@ class HomeTab extends ConsumerWidget {
                                         key: const Key('donor-home-matches-failed'),
                                         message: l10n.inboxFailed,
                                         error: error,
+                                        isRetrying: matches.isLoading,
                                         onRetry: () =>
                                             ref.invalidate(myMatchesControllerProvider),
                                     ),
@@ -152,13 +166,29 @@ class HomeTab extends ConsumerWidget {
                             // unprompted actually has. Before it existed, the common case
                             // for this screen was a status banner and blank space.
                             ..._myRequests(context, ref, l10n, myRequests),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: AppTokens.space32),
                             _BoardSection(alerted: matches.valueOrNull ?? const []),
-                        ],
+                        ]),
                     ),
                 ),
             ),
         );
+    }
+
+    /// Fades each section in, a beat after the one above it, the first time the tab
+    /// has something to show. Off under the platform's reduce-motion setting.
+    ///
+    /// Built on [TweenAnimationBuilder] rather than flutter_animate: that package
+    /// schedules a `Future.delayed` on every mount, even at zero delay, and every widget
+    /// test that ends right after Home renders then fails on a pending timer. The stagger
+    /// here is an [Interval] inside one controller's timeline, so there is no timer.
+    /// Capped at the eighth child so a long list does not keep the bottom invisible.
+    List<Widget> _staggered(BuildContext context, List<Widget> children) {
+        if (MediaQuery.disableAnimationsOf(context)) return children;
+        return [
+            for (var i = 0; i < children.length; i++)
+                _FadeSlideIn(delay: Duration(milliseconds: 40 * (i < 8 ? i : 8)), child: children[i]),
+        ];
     }
 
     /// Your own requests, and only when you have some. An empty "your requests" card under
@@ -179,6 +209,7 @@ class HomeTab extends ConsumerWidget {
                     key: const Key('home-my-requests-failed'),
                     message: l10n.myRequestsFailed,
                     error: requests.error,
+                    isRetrying: requests.isLoading,
                     onRetry: () => ref.invalidate(myRequestsControllerProvider),
                 ),
             ];
@@ -187,9 +218,8 @@ class HomeTab extends ConsumerWidget {
             return const [];
         }
         return [
-            const SizedBox(height: 24),
-            Text(l10n.myRequestsCta, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppTokens.space32),
+            _SectionHeader(icon: Icons.assignment_outlined, title: l10n.myRequestsCta),
             Column(
                 key: const Key('home-my-request-list'),
                 children: [for (final request in list) _RequestTile(request: request)],
@@ -198,18 +228,35 @@ class HomeTab extends ConsumerWidget {
     }
 
     Widget _becomeADonor(BuildContext context, AppLocalizations l10n) {
+        final scheme = Theme.of(context).colorScheme;
+        // Tonal, not filled: "Request blood" below is the one primary action on Home,
+        // and two filled red buttons stacked leave nobody sure which one is for them.
         return Card(
+            color: scheme.surfaceContainerHigh,
             child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
+                padding: const EdgeInsets.all(AppTokens.space16),
+                child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                        Text(l10n.donorProfileCta),
-                        const SizedBox(height: 12),
-                        FilledButton(
-                            key: const Key('donor-home-start-setup'),
-                            onPressed: () => context.push(DonorSetupScreen.path),
-                            child: Text(l10n.donorSetupTitle),
+                        CircleAvatar(
+                            backgroundColor: scheme.primaryContainer,
+                            foregroundColor: scheme.onPrimaryContainer,
+                            child: const Icon(Icons.volunteer_activism_outlined),
+                        ),
+                        const SizedBox(width: AppTokens.space16),
+                        Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                    Text(l10n.donorProfileCta),
+                                    const SizedBox(height: AppTokens.space12),
+                                    FilledButton.tonal(
+                                        key: const Key('donor-home-start-setup'),
+                                        onPressed: () => context.push(DonorSetupScreen.path),
+                                        child: Text(l10n.donorSetupTitle),
+                                    ),
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -251,27 +298,16 @@ class HomeTab extends ConsumerWidget {
             }
             // Nothing below it either — then this card is the screen, and it should look
             // like something rather than a stray line.
-            return Card(
-                key: const Key('donor-home-matches-empty'),
-                margin: EdgeInsets.zero,
-                child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
-                    child: Column(
-                        children: [
-                            Icon(Icons.check_circle_outline, size: 36, color: scheme.primary),
-                            const SizedBox(height: 12),
-                            Text(
-                                l10n.inboxEmpty,
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                        ],
-                    ),
-                ),
+            return _EmptyState(
+                cardKey: const Key('donor-home-matches-empty'),
+                icon: Icons.notifications_none,
+                message: l10n.inboxEmpty,
             );
         }
 
-        final unanswered = [for (final m in matches) if (m.response == null) m]..sort(_byTriage);
+        // Unanswered alerts on a request that has since closed are dropped, not listed:
+        // there is nothing to answer and, never having answered, nothing to keep a receipt of.
+        final unanswered = [for (final m in matches) if (m.awaitsAnswer) m]..sort(_byTriage);
         final answered = [for (final m in matches) if (m.response != null) m]
             ..sort((a, b) => b.request.createdAt.compareTo(a.request.createdAt));
 
@@ -486,20 +522,17 @@ class _BoardSection extends ConsumerWidget {
         return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-                Text(l10n.homeBoardHeading, style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 4),
-                Text(
-                    l10n.homeBoardSubheading,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                _SectionHeader(
+                    icon: Icons.local_hospital_outlined,
+                    title: l10n.homeBoardHeading,
+                    subtitle: l10n.homeBoardSubheading,
                 ),
-                const SizedBox(height: 8),
                 switch (board) {
                     AsyncValue(hasError: true, :final error) => RetryableFailure(
                         key: const Key('donor-home-board-failed'),
                         message: l10n.homeBoardFailed,
                         error: error,
+                        isRetrying: board.isLoading,
                         onRetry: () => ref.invalidate(publicBoardControllerProvider),
                     ),
                     AsyncValue(hasValue: true, value: final list) => _boardList(
@@ -515,15 +548,10 @@ class _BoardSection extends ConsumerWidget {
 
     Widget _boardList(BuildContext context, AppLocalizations l10n, List<BloodRequest> requests) {
         if (requests.isEmpty) {
-            return Padding(
-                key: const Key('donor-home-board-empty'),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                    l10n.homeBoardEmpty,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                ),
+            return _EmptyState(
+                cardKey: const Key('donor-home-board-empty'),
+                icon: Icons.favorite_border,
+                message: l10n.homeBoardEmpty,
             );
         }
         // Most urgent first, then newest. The server returns newest-first, which buries a
@@ -647,10 +675,21 @@ class _RequestTile extends StatelessWidget {
                         children: [
                             UrgencyBadge(urgency: request.urgency),
                             const SizedBox(height: 4),
+                            // "0 alerted · 0 accepted" on a request still under admin
+                            // review (DEC-015) reads as failure; say where it stands.
                             Text(
-                                '${l10n.requestAlertedCount(request.alertedCount)} · '
-                                '${l10n.requestAcceptedCount(request.acceptedCount)}',
-                                style: Theme.of(context).textTheme.bodySmall,
+                                switch (request.status) {
+                                    RequestStatus.pending => l10n.requestPendingShort,
+                                    RequestStatus.rejected => l10n.requestStatusRejected,
+                                    _ => '${l10n.requestAlertedCount(request.alertedCount)} · '
+                                        '${l10n.requestAcceptedCount(request.acceptedCount)}',
+                                },
+                                key: Key('home-request-${request.id}-summary'),
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: request.status == RequestStatus.rejected
+                                        ? scheme.error
+                                        : null,
+                                ),
                             ),
                             // "12 alerted · 0 accepted" only means something next to how
                             // long that has been true. Three minutes is patience; forty
@@ -668,6 +707,198 @@ class _RequestTile extends StatelessWidget {
                 isThreeLine: true,
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => context.push(RequestDetailScreen.routeFor(request.id)),
+            ),
+        );
+    }
+}
+
+/// First-load placeholder in the shape of the loaded tab: an eligibility card, the
+/// request button, and two request rows. The strings are never read — Skeletonizer
+/// paints every glyph as a grey bar — and the whole thing is hidden from screen
+/// readers, which would otherwise announce a hospital that does not exist.
+class _HomeSkeleton extends StatelessWidget {
+    const _HomeSkeleton({super.key});
+
+    @override
+    Widget build(BuildContext context) {
+        final reduceMotion = MediaQuery.disableAnimationsOf(context);
+        return ExcludeSemantics(
+            child: Skeletonizer(
+                effect: reduceMotion
+                    ? SolidColorEffect(
+                        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    )
+                    : null,
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                        const Card(
+                            child: ListTile(
+                                contentPadding: EdgeInsets.all(AppTokens.space16),
+                                leading: Icon(Icons.check_circle_outline, size: 32),
+                                title: Text('You can donate now, placeholder'),
+                            ),
+                        ),
+                        const SizedBox(height: AppTokens.space24),
+                        FilledButton.icon(
+                            onPressed: () {},
+                            style: FilledButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: AppTokens.space24),
+                            ),
+                            icon: const Icon(Icons.bloodtype),
+                            label: const Text('Request blood'),
+                        ),
+                        const SizedBox(height: AppTokens.space24),
+                        const Text('Requests near you'),
+                        const SizedBox(height: AppTokens.space8),
+                        for (var i = 0; i < 2; i++)
+                            const Card(
+                                margin: EdgeInsets.only(bottom: 10),
+                                child: ListTile(
+                                    leading: CircleAvatar(child: Text('O+')),
+                                    title: Text('Calmette Hospital'),
+                                    subtitle: Text('Critical · ~2.5 km · 14 min ago'),
+                                ),
+                            ),
+                    ],
+                ),
+            ),
+        );
+    }
+}
+
+/// Fades and lifts [child] into place once, [delay] after it first mounts. Rebuilds
+/// with a new child do not replay it: the tween never changes after the first build.
+class _FadeSlideIn extends StatelessWidget {
+    const _FadeSlideIn({required this.delay, required this.child});
+
+    static const Duration _duration = Duration(milliseconds: 260);
+
+    final Duration delay;
+    final Widget child;
+
+    @override
+    Widget build(BuildContext context) {
+        final total = delay + _duration;
+        return TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: total,
+            curve: Interval(
+                delay.inMicroseconds / total.inMicroseconds,
+                1,
+                curve: Curves.easeOutCubic,
+            ),
+            child: child,
+            builder: (context, t, child) => Opacity(
+                opacity: t,
+                child: FractionalTranslation(translation: Offset(0, 0.06 * (1 - t)), child: child),
+            ),
+        );
+    }
+}
+
+/// One heading style for every list on Home: an icon in a tinted circle, the title, and
+/// an optional muted line under it. Before this, each section styled its own heading
+/// and the board's subheading was the only one with a second line.
+class _SectionHeader extends StatelessWidget {
+    const _SectionHeader({required this.icon, required this.title, this.subtitle});
+
+    final IconData icon;
+    final String title;
+    final String? subtitle;
+
+    @override
+    Widget build(BuildContext context) {
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        return Padding(
+            padding: const EdgeInsets.only(bottom: AppTokens.space12),
+            child: Row(
+                crossAxisAlignment:
+                    subtitle == null ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+                children: [
+                    DecoratedBox(
+                        decoration: BoxDecoration(
+                            color: scheme.primaryContainer,
+                            shape: BoxShape.circle,
+                        ),
+                        child: Padding(
+                            padding: const EdgeInsets.all(AppTokens.space8),
+                            child: Icon(icon, size: 18, color: scheme.onPrimaryContainer),
+                        ),
+                    ),
+                    const SizedBox(width: AppTokens.space12),
+                    Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                                Semantics(
+                                    header: true,
+                                    child: Text(
+                                        title,
+                                        style: theme.textTheme.titleMedium?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                        ),
+                                    ),
+                                ),
+                                if (subtitle != null)
+                                    Text(
+                                        subtitle!,
+                                        style: theme.textTheme.bodySmall?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                        ),
+                                    ),
+                            ],
+                        ),
+                    ),
+                ],
+            ),
+        );
+    }
+}
+
+/// A list with nothing in it, said with an icon and one line rather than a bare string
+/// — a bare string under a heading reads like the rest failed to load.
+class _EmptyState extends StatelessWidget {
+    const _EmptyState({required this.icon, required this.message, this.cardKey});
+
+    final IconData icon;
+    final String message;
+
+    /// On the Card itself, so a test can still tell the empty state is a card.
+    final Key? cardKey;
+
+    @override
+    Widget build(BuildContext context) {
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        return Card(
+            key: cardKey,
+            margin: EdgeInsets.zero,
+            color: scheme.surfaceContainerLow,
+            // Full width, like every other card in the list. Without it the card shrinks to
+            // its message, and a short Khmer line left the card two-thirds wide.
+            child: SizedBox(
+                width: double.infinity,
+                child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        vertical: AppTokens.space24,
+                        horizontal: AppTokens.space16,
+                    ),
+                    child: Column(
+                        children: [
+                            Icon(icon, size: 32, color: scheme.onSurfaceVariant),
+                            const SizedBox(height: AppTokens.space12),
+                            Text(
+                                message,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                ),
+                            ),
+                        ],
+                    ),
+                ),
             ),
         );
     }

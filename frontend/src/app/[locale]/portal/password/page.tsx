@@ -1,17 +1,20 @@
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
+import PillLink from '@/components/PillLink';
+import { IconArrowLeft } from '@/components/icons';
 import { redirect } from 'next/navigation';
 import { hasPortalSession, portalDisplayName } from '@/lib/api/session';
 import ChangePasswordForm from './change-password-form';
+import PageHeader from '@/components/PageHeader';
 
 /**
- * Any signed-in staff member changing their own password — not an admin screen. The endpoint
- * behind it takes the caller from the JWT and has no user field, so this cannot be pointed at
- * somebody else's account.
+ * The signed-in admin changing their own password — not an admin screen. The action
+ * behind it takes the account from the session's ID token and has no user field, so this cannot
+ * be pointed at somebody else's account.
  *
  * There is no "forgot password" beside it, deliberately: a reset needs a channel to prove identity
  * over, and this product has neither verified email nor verified phone (ADR 0002). A forgotten
- * password is a database change — `docs/demo-runbook.md` section 9.
+ * password is reset by an operator in the Firebase console's Authentication page (or, for the
+ * seeded admin, `npm run seed:admin -- --reset-passwords` in `firebase/`).
  */
 export default async function ChangePasswordPage({
     params,
@@ -29,14 +32,12 @@ export default async function ChangePasswordPage({
 
     return (
         <main className="mx-auto max-w-md p-6 sm:p-10">
-            <header className="mb-6">
-                <p className="text-sm font-semibold tracking-wide text-brand uppercase">LifeLink KH</p>
-                <h1 className="text-2xl font-bold tracking-tight">{t('title')}</h1>
-                <p className="mt-2 text-sm text-black/60 dark:text-white/60">
-                    {t('intro')}
-                    {displayName ? ` (${displayName})` : ''}
-                </p>
-            </header>
+            <PageHeader
+                locale={locale}
+                title={t('title')}
+                subtitle={`${t('intro')}${displayName ? ` (${displayName})` : ''}`}
+                className="mb-6"
+            />
 
             <ChangePasswordForm
                 copy={{
@@ -49,20 +50,22 @@ export default async function ChangePasswordPage({
                     changed: t('changed'),
                     failedWrongCurrent: t('failedWrongCurrent'),
                     failedTooShort: t('failedTooShort'),
+                    failedCommon: t('failedCommon'),
                     failedMismatch: t('failedMismatch'),
                     failedUnchanged: t('failedUnchanged'),
                     failed: t('failed'),
                 }}
             />
 
-            <p className="mt-6 text-xs text-black/45 dark:text-white/45">{t('noteOtherSessions')}</p>
+            <p className="mt-6 text-xs text-muted-foreground">
+                {t('noteOtherSessions')}
+            </p>
 
-            <Link
-                href={`/${locale}/portal`}
-                className="mt-6 inline-block text-sm font-medium text-black/60 underline-offset-4 hover:underline dark:text-white/60"
-            >
-                {t('backCta')}
-            </Link>
+            <div className="mt-6">
+                <PillLink href={`/${locale}/portal`} icon={<IconArrowLeft />}>
+                    {t('backCta')}
+                </PillLink>
+            </div>
         </main>
     );
 }

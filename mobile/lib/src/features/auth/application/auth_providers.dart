@@ -1,13 +1,10 @@
-import 'dart:async';
-
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/config/env.dart';
-import '../../../core/network/api_client.dart';
-import '../../../core/network/auth_token_gateway.dart';
+import '../../../core/database/database_providers.dart';
 import '../../notify/application/push_providers.dart';
-import '../data/dio_auth_repository.dart';
-import '../data/dio_telegram_auth_repository.dart';
+import '../../../core/firebase/firestore_providers.dart';
+import '../data/firebase_auth_repository.dart';
 import '../data/firebase_facebook_credentials.dart';
 import '../data/firebase_google_credentials.dart';
 import '../data/secure_session_store.dart';
@@ -16,11 +13,9 @@ import '../domain/auth_session.dart';
 import '../domain/facebook_credentials.dart';
 import '../domain/google_credentials.dart';
 import '../domain/session_store.dart';
-import '../domain/telegram_auth_repository.dart';
-import '../domain/telegram_start_session.dart';
-import '../domain/user_role.dart';
 import '../../../core/error/result.dart';
 import 'auth_service.dart';
+import 'local_data_eraser.dart';
 
 part 'auth_providers.g.dart';
 
@@ -35,38 +30,48 @@ GoogleCredentials googleCredentials(GoogleCredentialsRef ref) =>
 FacebookCredentials facebookCredentials(FacebookCredentialsRef ref) =>
     FirebaseFacebookCredentials();
 
-/// Built on `signInApiClient` — the Dio **without** the auth interceptor. Renewing a
-/// session over the client that repairs sessions is the recursion ADR 0007 warns about.
+/// Firebase since ADR 0009 phase 4: the Firebase ID token is the session, and the user
+/// record is `users/{uid}`.
 @Riverpod(keepAlive: true)
-AuthRepository authRepository(AuthRepositoryRef ref) =>
-    DioAuthRepository(ref.watch(signInApiClientProvider));
+AuthRepository authRepository(AuthRepositoryRef ref) => FirebaseAuthRepository(
+    ref.watch(firestoreProvider),
+    currentUid: ref.watch(currentUidProvider),
+    currentDisplayName: ref.watch(currentDisplayNameProvider),
+);
 
-/// Same unintercepted client as `authRepository` — neither Telegram call carries a
-/// bearer token either.
-@Riverpod(keepAlive: true)
-TelegramAuthRepository telegramAuthRepository(TelegramAuthRepositoryRef ref) =>
-    DioTelegramAuthRepository(ref.watch(signInApiClientProvider));
-
-/// The service, and the [AuthTokenGateway] the HTTP layer holds.
-///
-/// The two callbacks are `ref.read` at call time on purpose. `fcmTokenRepository` needs
-/// the intercepted Dio, which needs this object — reading it eagerly here would be a
-/// provider cycle; reading it when sign-out actually happens is not.
+/// The service. The push callback is `ref.read` at call time: it is only needed at
+/// sign-out, and a callback keeps `AuthService` free of the notify feature's types.
 @Riverpod(keepAlive: true)
 AuthService authService(AuthServiceRef ref) => AuthService(
     repository: ref.watch(authRepositoryProvider),
     sessionStore: ref.watch(sessionStoreProvider),
     credentials: ref.watch(googleCredentialsProvider),
     facebookCredentials: ref.watch(facebookCredentialsProvider),
-    telegramRepository: ref.watch(telegramAuthRepositoryProvider),
     clearPushRegistration: () async {
         await ref.read(fcmTokenRepositoryProvider).clear();
     },
-    onSessionAbandoned: () async {
-        // Drops the cached session so the router's redirect sends the user to sign-in.
-        // The service reports; routing is decided here.
-        ref.invalidate(authControllerProvider);
-    },
+    clearLocalData: () => ref.read(localDataEraserProvider).erase(),
+);
+
+/// What sign-out and account deletion clear on the phone (SEC-REVIEW-003 F-07, F-20).
+/// A plain `Provider`, not generated, so no `build_runner` run is needed for it.
+///
+/// `terminate()` is safe to call here: the Dart `FirebaseFirestore.instance` stays the
+/// same object, and the plugin drops its native instance on terminate and builds a fresh
+/// one — with the same settings, emulator host included — on the next call. So the
+/// `firestoreProvider` every repository watched keeps working for the next sign-in, and
+/// nothing needs invalidating. No repository holds a `snapshots()` listener that
+/// terminate would silently end; every read is a one-shot `get()`.
+final localDataEraserProvider = Provider<LocalDataEraser>(
+    (ref) => LocalDataEraser(
+        database: ref.watch(appDatabaseProvider),
+        pushTokens: ref.watch(pushTokenSourceProvider),
+        clearFirestoreCache: () async {
+            final firestore = ref.read(firestoreProvider);
+            await firestore.terminate();
+            await firestore.clearPersistence();
+        },
+    ),
 );
 
 /// The session, as the UI sees it. `AsyncNotifier` per Week 5 — loading, data, and error
@@ -88,19 +93,6 @@ class AuthController extends _$AuthController {
     /// Interactive sign-in via Facebook (FR-AUTH-004). Same state machine as [signIn].
     Future<void> signInWithFacebook() =>
         _signInWith(() => ref.read(authServiceProvider).signInWithFacebook());
-
-    /// Stores an already-verified Telegram session (FR-AUTH-004), called by
-    /// `TelegramVerifyController` on success only.
-    ///
-    /// Deliberately **not** routed through `_signInWith`: that helper also puts a
-    /// failure onto this controller's state, and `SignInScreen` behind the Telegram
-    /// sheet watches this same state for its own error banner. A wrong code or a rate
-    /// limit on the sheet's code entry must not flash "sign-in failed" on the screen
-    /// behind it — `TelegramVerifyController` owns that failure surface instead.
-    Future<void> applyTelegramSession(AuthSession session) async {
-        state = AsyncData<AuthSession?>(session);
-        await ref.read(pushRegistrationServiceProvider).registerThisDevice();
-    }
 
     Future<void> _signInWith(Future<Result<AuthSession?>> Function() attempt) async {
         state = const AsyncLoading<AuthSession?>().copyWithPrevious(state);
@@ -127,50 +119,12 @@ class AuthController extends _$AuthController {
         await ref.read(authServiceProvider).signOut();
         state = const AsyncData<AuthSession?>(null);
     }
-}
 
-/// The Telegram sheet's own state (FR-AUTH-004) — the deep link and session token, not
-/// a session. Deliberately **not** `keepAlive`: this is scoped to one sheet's lifetime,
-/// and a stale challenge from a closed, reopened sheet must not survive to be reused.
-@riverpod
-class TelegramStartController extends _$TelegramStartController {
-    @override
-    FutureOr<TelegramStartSession?> build() => null;
-
-    Future<void> start({UserRole role = UserRole.donor}) async {
-        state = const AsyncLoading<TelegramStartSession?>().copyWithPrevious(state);
-        final result = await ref.read(authServiceProvider).startTelegramSignIn(role: role);
-        state = switch (result) {
-            Success(value: final session) => AsyncData<TelegramStartSession?>(session),
-            Failed(failure: final failure) => AsyncError<TelegramStartSession?>(
-                failure,
-                StackTrace.current,
-            ),
-        };
-    }
-}
-
-/// The code-entry step's own state (FR-AUTH-004) — separate from
-/// `TelegramStartController` because a wrong code should not throw away the deep link
-/// already fetched, and separate from `AuthController` for the reason documented on
-/// `AuthController.applyTelegramSession`.
-@riverpod
-class TelegramVerifyController extends _$TelegramVerifyController {
-    @override
-    FutureOr<void> build() {}
-
-    Future<void> verify({required String sessionToken, required String code}) async {
-        state = const AsyncLoading<void>().copyWithPrevious(state);
-        final result = await ref
-            .read(authServiceProvider)
-            .verifyTelegramCode(sessionToken: sessionToken, code: code);
-        switch (result) {
-            case Success(value: final session):
-                // Contractually never null — see `verifyTelegramCode`'s doc comment.
-                await ref.read(authControllerProvider.notifier).applyTelegramSession(session!);
-                state = const AsyncData<void>(null);
-            case Failed(failure: final failure):
-                state = AsyncError<void>(failure, StackTrace.current);
-        }
-    }
+    /// The account was deleted (DEC-016) and `AccountDeletionService` has already cleared
+    /// the stored session and signed out of Firebase. This only tells the router, which
+    /// redirects to sign-in on `AsyncData(null)`.
+    ///
+    /// Not [signOut]: that clears the push token first, a write to `users/{uid}` — a
+    /// document the deletion has just removed.
+    void accountDeleted() => state = const AsyncData<AuthSession?>(null);
 }

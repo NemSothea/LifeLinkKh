@@ -79,18 +79,6 @@
     "@homeNearbyRequestsHeading": {
         "description": "Section heading above the donor Home tab's nearby-matches list"
     },
-    "apiStatusUp": "API is up",
-    "@apiStatusUp": {
-        "description": "Shown when the health ping succeeds"
-    },
-    "apiStatusUnreachable": "Cannot reach the API",
-    "@apiStatusUnreachable": {
-        "description": "Shown when the health ping fails for any reason"
-    },
-    "apiStatusChecking": "Checking API…",
-    "@apiStatusChecking": {
-        "description": "Shown while the health ping is in flight"
-    },
     "signInTitle": "Sign in to LifeLink",
     "@signInTitle": {
         "description": "Sign-in screen heading"
@@ -105,35 +93,11 @@
     },
     "signInMoreOptions": "More ways to sign in",
     "@signInMoreOptions": {
-        "description": "Divider label between Google (ADR 0002's primary method) and the Facebook/Telegram alternatives added later by FR-AUTH-004"
+        "description": "Divider label between Google (ADR 0002's primary method) and the Facebook alternative added later by FR-AUTH-004"
     },
     "signInWithFacebook": "Continue with Facebook",
     "@signInWithFacebook": {
         "description": "Label of the Facebook sign-in button (FR-AUTH-004)"
-    },
-    "signInWithTelegram": "Continue with Telegram",
-    "@signInWithTelegram": {
-        "description": "Label of the Telegram sign-in button, opens the code-entry sheet (FR-AUTH-004)"
-    },
-    "telegramSheetTitle": "Sign in with Telegram",
-    "@telegramSheetTitle": {
-        "description": "Heading of the Telegram sign-in bottom sheet"
-    },
-    "telegramInstructions": "Open Telegram and send the message to our bot. It will reply with a 6-digit code — enter it below.",
-    "@telegramInstructions": {
-        "description": "Explains the deep-link-then-code flow before the donor taps Open Telegram"
-    },
-    "telegramOpenApp": "Open Telegram",
-    "@telegramOpenApp": {
-        "description": "Button that opens the t.me deep link"
-    },
-    "telegramCodeLabel": "6-digit code",
-    "@telegramCodeLabel": {
-        "description": "Label of the code text field"
-    },
-    "telegramSubmit": "Verify",
-    "@telegramSubmit": {
-        "description": "Submits the typed code to POST /auth/telegram/verify"
     },
     "signInSigningIn": "Signing in…",
     "@signInSigningIn": {
@@ -506,6 +470,54 @@
     "@requestCancelConfirmMessage": {
         "description": "Confirmation dialog body before cancelling"
     },
+    "requestConfirmReview": "Before any donor is alerted, an admin checks that the request is genuine. This usually takes a few minutes.",
+    "@requestConfirmReview": {
+        "description": "Second paragraph of the send-confirmation dialog: DEC-015 admin review happens before any donor alert"
+    },
+    "requestStatusPending": "Waiting for review",
+    "@requestStatusPending": {
+        "description": "blood_requests.status = PENDING (DEC-015): posted, not yet approved by an admin"
+    },
+    "requestStatusRejected": "Not approved",
+    "@requestStatusRejected": {
+        "description": "blood_requests.status = REJECTED (DEC-015): an admin refused the request"
+    },
+    "requestPendingTitle": "Sent for review",
+    "@requestPendingTitle": {
+        "description": "Heading on the request detail screen while status is PENDING"
+    },
+    "requestPendingBody": "An admin checks every request before donors are alerted. You will get a notification as soon as it is approved — no donor has been contacted yet.",
+    "@requestPendingBody": {
+        "description": "Explains on the detail screen why nothing has happened yet while PENDING; so '0 alerted' is not read as failure"
+    },
+    "requestPendingShort": "Waiting for an admin to review",
+    "@requestPendingShort": {
+        "description": "Subtitle on the home request card while PENDING, in place of the alerted/accepted counts"
+    },
+    "requestRejectedTitle": "This request was not approved",
+    "@requestRejectedTitle": {
+        "description": "Heading on the request detail screen when status is REJECTED"
+    },
+    "requestRejectedReasonLabel": "Reason from the admin",
+    "@requestRejectedReasonLabel": {
+        "description": "Label above the admin's rejectReason on the detail screen"
+    },
+    "requestRejectedNoReason": "No reason was given.",
+    "@requestRejectedNoReason": {
+        "description": "Shown when a REJECTED request carries no rejectReason"
+    },
+    "requestRejectedHint": "If the need is still real, you can post a new request with the details corrected.",
+    "@requestRejectedHint": {
+        "description": "Next step shown under a rejection"
+    },
+    "requestApprovedNotice": "Your request was approved",
+    "@requestApprovedNotice": {
+        "description": "In-app notice when a REQUEST_APPROVED push arrives; same wording as the push title"
+    },
+    "requestRejectedNotice": "Your request was not approved",
+    "@requestRejectedNotice": {
+        "description": "In-app notice when a REQUEST_REJECTED push arrives; same wording as the push title"
+    },
     "inboxTitle": "Donor inbox",
     "@inboxTitle": {
         "description": "App bar title of the donor alert inbox"
@@ -628,9 +640,9 @@
     "@introAlertBody": {
         "description": "Intro slide 2 body. Matching is ABO/Rh compatibility plus distance (ADR 0003, ADR 0004)."
     },
-    "introEligibleTitle": "Every 56 days, and we track it",
+    "introEligibleTitle": "Every 3–4 months, and we track it",
     "@introEligibleTitle": {
-        "description": "Intro slide 3 title — the 56-day rule, FR-DONOR-002."
+        "description": "Intro slide 3 title — the wait between donations: 90 days for men, 120 for women (DEC-019, FR-DONOR-002)."
     },
     "introEligibleBody": "Your body replaces what you give. The app counts the days for you and says when you are eligible again.",
     "@introEligibleBody": {
@@ -663,11 +675,11 @@
     },
     "donationHistoryEligibleNow": "You can donate again now.",
     "@donationHistoryEligibleNow": {
-        "description": "Donation history — the 56-day cycle, when it has already elapsed."
+        "description": "Donation history — the wait between donations (90 or 120 days, DEC-019), when it has already elapsed."
     },
     "donationHistoryEligibleOn": "You can donate again on {date}.",
     "@donationHistoryEligibleOn": {
-        "description": "Donation history — the date the 56-day cooldown ends.",
+        "description": "Donation history — the date the cooldown (90 or 120 days, DEC-019) ends.",
         "placeholders": {
             "date": {
                 "type": "String"
@@ -690,7 +702,7 @@
     "@donateGuideBeforeTitle": {
         "description": "Guide section heading"
     },
-    "donateGuideBeforeMeal": "Eat a proper meal and drink plenty of water.",
+    "donateGuideBeforeMeal": "Have a proper meal or snack in the 4 hours before, and drink plenty of water.",
     "@donateGuideBeforeMeal": {
         "description": "Guide item"
     },
@@ -710,7 +722,7 @@
     "@donateGuideDuringCheck": {
         "description": "Guide item"
     },
-    "donateGuideDuringTime": "The donation itself takes about 10 minutes. The whole visit is usually under an hour.",
+    "donateGuideDuringTime": "A standard donation in Cambodia is 350 ml. The draw takes about 10 minutes, and the whole visit is usually under an hour.",
     "@donateGuideDuringTime": {
         "description": "Guide item"
     },
@@ -738,7 +750,7 @@
     "@donateGuideNextTitle": {
         "description": "Guide section heading"
     },
-    "donateGuideNextCooldown": "You can donate again after 56 days. LifeLink counts the days and tells you when.",
+    "donateGuideNextCooldown": "LifeLink counts 3 months (90 days) for men and 4 months (120 days) for women from your last donation, as blood centres in Cambodia do. The centre makes the final check.",
     "@donateGuideNextCooldown": {
         "description": "Guide item"
     },
@@ -769,5 +781,521 @@
     "sectionFailedNetwork": "No internet connection. Check your network and try again.",
     "@sectionFailedNetwork": {
         "description": "Replaces a section's own 'could not load' message when the cause was NetworkFailure"
+    },
+    "accountDeleteCta": "Delete account",
+    "@accountDeleteCta": {
+        "description": "Destructive action at the bottom of the Me tab, below sign-out (DEC-016)"
+    },
+    "accountDeleteTitle": "Delete your account?",
+    "@accountDeleteTitle": {
+        "description": "Title of the account deletion confirmation screen"
+    },
+    "accountDeleteIntro": "If you delete your account:",
+    "@accountDeleteIntro": {
+        "description": "Lead-in above the list of what deletion does"
+    },
+    "accountDeleteWhatDeleted": "Your profile, blood type, location and phone numbers are deleted.",
+    "@accountDeleteWhatDeleted": {
+        "description": "Deletion consequence: personal data removed"
+    },
+    "accountDeleteWhatClosed": "Your open or pending requests are closed.",
+    "@accountDeleteWhatClosed": {
+        "description": "Deletion consequence: the user's own requests become CANCELLED"
+    },
+    "accountDeleteWhatWithdrawn": "If you accepted a request that is still open, that acceptance is withdrawn.",
+    "@accountDeleteWhatWithdrawn": {
+        "description": "Deletion consequence: acceptances on OPEN requests become WITHDRAWN"
+    },
+    "accountDeleteWhatKept": "Donation counts stay in LifeLink's statistics, with no name attached.",
+    "@accountDeleteWhatKept": {
+        "description": "Deletion consequence: anonymised records are kept for the metrics"
+    },
+    "accountDeleteIrreversible": "This cannot be undone.",
+    "@accountDeleteIrreversible": {
+        "description": "Final warning on the account deletion screen"
+    },
+    "accountDeleteReauthHint": "To confirm it is you, you will be asked to sign in again.",
+    "@accountDeleteReauthHint": {
+        "description": "Explains the re-authentication dialog that opens after confirming"
+    },
+    "accountDeleteConfirmCta": "Delete my account",
+    "@accountDeleteConfirmCta": {
+        "description": "The explicit second confirmation button that starts deletion"
+    },
+    "accountDeleteKeepCta": "Keep my account",
+    "@accountDeleteKeepCta": {
+        "description": "Leaves the deletion screen without deleting anything"
+    },
+    "accountDeleting": "Deleting your account…",
+    "@accountDeleting": {
+        "description": "Shown on the confirm button while deletion runs"
+    },
+    "accountDeleted": "Your account was deleted.",
+    "@accountDeleted": {
+        "description": "Snackbar on the sign-in screen after a successful deletion"
+    },
+    "accountDeleteFailedNetwork": "Couldn't delete — check your connection and try again.",
+    "@accountDeleteFailedNetwork": {
+        "description": "Deletion error for NetworkFailure; nothing was changed"
+    },
+    "accountDeleteFailedDifferentAccount": "That is a different account. Choose the account you use for LifeLink.",
+    "@accountDeleteFailedDifferentAccount": {
+        "description": "Deletion error when re-authentication picked another Google/Facebook account"
+    },
+    "accountDeleteFailedRecentSignIn": "We couldn't confirm it was you. Please try again.",
+    "@accountDeleteFailedRecentSignIn": {
+        "description": "Deletion error when the server still says the sign-in is too old after one retry"
+    },
+    "accountDeleteFailedAdmin": "An admin account can't be deleted from the app.",
+    "@accountDeleteFailedAdmin": {
+        "description": "Deletion error for ADMIN_ACCOUNT"
+    },
+    "accountDeleteFailed": "Couldn't delete your account. Please try again.",
+    "@accountDeleteFailed": {
+        "description": "Generic deletion error"
+    },
+    "updateAvailable": "A new version of LifeLink is available.",
+    "@updateAvailable": {
+        "description": "Dismissable strip when a newer build exists and its name is unknown"
+    },
+    "updateAvailableVersion": "LifeLink {version} is available.",
+    "@updateAvailableVersion": {
+        "description": "Dismissable strip when a newer build exists",
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "updateDownload": "Download",
+    "@updateDownload": {
+        "description": "Opens the download page in the browser"
+    },
+    "updateLater": "Later",
+    "@updateLater": {
+        "description": "Hides the new-version strip until the next release"
+    },
+    "updateRequiredTitle": "Update required",
+    "@updateRequiredTitle": {
+        "description": "Blocking screen title when this build is below minVersionCode"
+    },
+    "updateRequiredBody": "This version of LifeLink no longer works. Install the new version to keep receiving blood requests.",
+    "@updateRequiredBody": {
+        "description": "Blocking screen body"
+    },
+    "updateNewVersion": "New version: {version}",
+    "@updateNewVersion": {
+        "description": "Version name on the blocking screen",
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "updateOpenFailed": "Couldn't open the browser. Open this link to download:",
+    "@updateOpenFailed": {
+        "description": "Shown above the download link when no browser opened it"
+    },
+    "updateWhatsNew": "What's new",
+    "@updateWhatsNew": {
+        "description": "Heading and toggle for the release notes in the update notice"
+    },
+    "privacyPolicy": "Privacy policy",
+    "@privacyPolicy": {
+        "description": "Me tab row opening the privacy policy page in the browser"
+    },
+    "screenFailedTitle": "Something went wrong on this screen",
+    "@screenFailedTitle": {
+        "description": "Shown in place of a screen that failed to draw (a bug), instead of Flutter's grey error box"
+    },
+    "screenFailedBody": "Go back and try again. If it keeps happening, close the app and open it again.",
+    "@screenFailedBody": {
+        "description": "Under screenFailedTitle: what the user can do about a screen that failed to draw"
+    },
+    "routeNotFoundTitle": "This page does not exist",
+    "@routeNotFoundTitle": {
+        "description": "Shown for an unknown in-app address, e.g. an old or broken link"
+    },
+    "routeNotFoundAction": "Go to Home",
+    "@routeNotFoundAction": {
+        "description": "Button on the page-not-found screen"
+    },
+    "bloodGuideCta": "How getting blood works",
+    "@bloodGuideCta": {
+        "description": "Link to the family guide on how patients get blood in Cambodia (DEC-019)"
+    },
+    "bloodGuideTitle": "How getting blood works",
+    "@bloodGuideTitle": {
+        "description": "Title of the family guide screen"
+    },
+    "bloodGuideIntro": "In Cambodia, most blood for patients comes from relatives and friends who donate. Here is what your family needs to know.",
+    "@bloodGuideIntro": {
+        "description": "Family guide intro"
+    },
+    "bloodGuideAnyTypeTitle": "Any blood type can help",
+    "@bloodGuideAnyTypeTitle": {
+        "description": "Family guide section: replacement donation"
+    },
+    "bloodGuideAnyTypeDonate": "Relatives and friends can donate at the hospital's blood bank or at the National Blood Transfusion Center, whatever their blood type.",
+    "@bloodGuideAnyTypeDonate": {
+        "description": "Family guide: replacement donation, point 1"
+    },
+    "bloodGuideAnyTypeStock": "Their blood goes into the tested stock, and the blood bank gives the patient the type they need.",
+    "@bloodGuideAnyTypeStock": {
+        "description": "Family guide: replacement donation, point 2"
+    },
+    "bloodGuideAnyTypeAsk": "Ask the hospital's blood bank how many donors they need from your family.",
+    "@bloodGuideAnyTypeAsk": {
+        "description": "Family guide: replacement donation, point 3"
+    },
+    "bloodGuideFreeTitle": "Blood is free",
+    "@bloodGuideFreeTitle": {
+        "description": "Family guide section: cost and brokers"
+    },
+    "bloodGuideFreeFee": "By national policy, blood is free to the patient. The hospital may charge a fee for testing and processing. Ask the hospital how much.",
+    "@bloodGuideFreeFee": {
+        "description": "Family guide: cost, point 1"
+    },
+    "bloodGuideFreeNeverPay": "Never pay anyone for blood or for a donor. If someone offers to sell you blood, tell the hospital.",
+    "@bloodGuideFreeNeverPay": {
+        "description": "Family guide: cost, point 2"
+    },
+    "bloodGuideRelativeTitle": "Blood from close relatives",
+    "@bloodGuideRelativeTitle": {
+        "description": "Family guide section: directed donation warning"
+    },
+    "bloodGuideRelativeBody": "Do not arrange for a parent's, child's or sibling's blood to go straight to the patient. Let them donate to the blood bank. The hospital decides how blood from relatives is used.",
+    "@bloodGuideRelativeBody": {
+        "description": "Family guide: why close relatives should not give directly (TA-GVHD risk)"
+    },
+    "bloodGuideAppTitle": "How LifeLink helps",
+    "@bloodGuideAppTitle": {
+        "description": "Family guide section: what the app does"
+    },
+    "bloodGuideAppReview": "An admin checks your request. Then LifeLink alerts nearby volunteer donors whose blood type fits.",
+    "@bloodGuideAppReview": {
+        "description": "Family guide: app, point 1"
+    },
+    "bloodGuideAppDonors": "Donors who accept see your phone number and come to donate at the hospital or blood bank.",
+    "@bloodGuideAppDonors": {
+        "description": "Family guide: app, point 2"
+    },
+    "bloodGuideSource": "Based on Cambodia's national blood policy and WHO guidance. The hospital's blood bank has the final word on its own rules.",
+    "@bloodGuideSource": {
+        "description": "Family guide footer: sources and who decides"
+    },
+    "moneyNotice": "LifeLink never asks for money. Never pay or accept payment for blood: by national policy, it is free.",
+    "@moneyNotice": {
+        "description": "Warning shown on the request form and match screens (DEC-019)"
+    },
+    "matchReviewedBadge": "Checked by a LifeLink admin",
+    "@matchReviewedBadge": {
+        "description": "Badge on a request a donor was alerted to: an admin approved it (DEC-015)"
+    },
+    "requestNoDonorsTitle": "No matching donor nearby yet",
+    "@requestNoDonorsTitle": {
+        "description": "Request detail, open with no donor alerted"
+    },
+    "requestNoDonorsBody": "Your relatives and friends can still help. At the hospital's blood bank, a donor of any blood type counts towards the blood your patient needs.",
+    "@requestNoDonorsBody": {
+        "description": "Request detail, open with no donor alerted: point to replacement donation"
+    },
+    "donateGuideBeforeWeight": "You need to weigh at least 45 kg and usually be 18 to 60 years old.",
+    "@donateGuideBeforeWeight": {
+        "description": "Donation guide: weight and age"
+    },
+    "donateGuideWaitTitle": "Wait before donating if you…",
+    "@donateGuideWaitTitle": {
+        "description": "Donation guide section: temporary deferrals"
+    },
+    "donateGuideWaitFever": "had a fever or felt ill in the last 2 weeks",
+    "@donateGuideWaitFever": {
+        "description": "Donation guide deferral"
+    },
+    "donateGuideWaitAntibiotics": "took antibiotics in the last 2 weeks",
+    "@donateGuideWaitAntibiotics": {
+        "description": "Donation guide deferral"
+    },
+    "donateGuideWaitDengue": "had dengue or malaria in the last 6 months",
+    "@donateGuideWaitDengue": {
+        "description": "Donation guide deferral"
+    },
+    "donateGuideWaitTattoo": "got a tattoo, piercing or acupuncture in the last 12 months",
+    "@donateGuideWaitTattoo": {
+        "description": "Donation guide deferral"
+    },
+    "donateGuideWaitPregnant": "are pregnant or breastfeeding, or gave birth in the last 6 months",
+    "@donateGuideWaitPregnant": {
+        "description": "Donation guide deferral"
+    },
+    "donateGuideWaitSurgery": "had surgery or received blood in the last 12 months",
+    "@donateGuideWaitSurgery": {
+        "description": "Donation guide deferral"
+    },
+    "donateGuideWaitNote": "Staff at the centre make the final check. If you are not sure, ask them before you donate.",
+    "@donateGuideWaitNote": {
+        "description": "Donation guide: deferrals are decided by the centre"
+    },
+    "donateGuideWhereTitle": "Where to donate",
+    "@donateGuideWhereTitle": {
+        "description": "Donation guide section: locations"
+    },
+    "donateGuideWhereNbtc": "National Blood Transfusion Center (NBTC): St 271, next to Khmer-Soviet Friendship Hospital, Phnom Penh. Walk-ins welcome.",
+    "@donateGuideWhereNbtc": {
+        "description": "Donation guide: NBTC location (hours unverified, DEC-019 checklist)"
+    },
+    "donateGuideWhereOther": "Hospital blood banks and mobile blood drives also collect blood. Watch the Cambodia Blood Service page for dates.",
+    "@donateGuideWhereOther": {
+        "description": "Donation guide: other places"
+    },
+    "donorSexLabel": "Sex",
+    "@donorSexLabel": {
+        "description": "Donor setup and profile: optional sex field (DEC-019)"
+    },
+    "donorSexHint": "Blood centres in Cambodia ask men to wait 3 months and women 4 months between donations. LifeLink uses this only to count your wait. If you prefer not to say, it counts 4 months. Only you and the LifeLink admin can see it.",
+    "@donorSexHint": {
+        "description": "Why the app asks for sex, and who sees it"
+    },
+    "donorSexMale": "Male",
+    "@donorSexMale": {
+        "description": "Sex option"
+    },
+    "donorSexFemale": "Female",
+    "@donorSexFemale": {
+        "description": "Sex option"
+    },
+    "donorSexUnspecified": "Prefer not to say",
+    "@donorSexUnspecified": {
+        "description": "Sex option: not given, counts the longer wait"
+    },
+    "matchCheckTitle": "Before you accept: does any of these apply to you?",
+    "@matchCheckTitle": {
+        "description": "Accept sheet: self-check heading (DEC-019)"
+    },
+    "matchCheckUnderweight": "weigh less than 45 kg",
+    "@matchCheckUnderweight": {
+        "description": "Accept sheet self-check line"
+    },
+    "matchCheckWarning": "You may be turned away at the centre. Check with the centre before you go. If you cannot donate, decline instead.",
+    "@matchCheckWarning": {
+        "description": "Accept sheet: shown when any self-check line is ticked; never blocks accepting"
+    },
+    "reportCta": "Report this request",
+    "@reportCta": {
+        "description": "Match screen action: flag a request to the admin (DEC-019)"
+    },
+    "reportTitle": "Report this request",
+    "@reportTitle": {
+        "description": "Report sheet title"
+    },
+    "reportBody": "Only the LifeLink admin sees your report. The family is not told who sent it.",
+    "@reportBody": {
+        "description": "Report sheet: who sees it"
+    },
+    "reportReasonMoney": "They asked for money or offered to pay",
+    "@reportReasonMoney": {
+        "description": "Report reason"
+    },
+    "reportReasonFake": "The request looks fake",
+    "@reportReasonFake": {
+        "description": "Report reason"
+    },
+    "reportReasonHarassment": "I was harassed or threatened",
+    "@reportReasonHarassment": {
+        "description": "Report reason"
+    },
+    "reportReasonOther": "Something else",
+    "@reportReasonOther": {
+        "description": "Report reason"
+    },
+    "reportNoteLabel": "What happened? (optional)",
+    "@reportNoteLabel": {
+        "description": "Report sheet note field"
+    },
+    "reportSendCta": "Send report",
+    "@reportSendCta": {
+        "description": "Report sheet button"
+    },
+    "reportSending": "Sending…",
+    "@reportSending": {
+        "description": "Report sheet button while sending"
+    },
+    "reportSent": "Thank you. An admin will look at it.",
+    "@reportSent": {
+        "description": "Snackbar after a report is sent"
+    },
+    "reportFailed": "Could not send the report. Try again.",
+    "@reportFailed": {
+        "description": "Report failed"
+    },
+    "reportAlreadySent": "You have already reported this request.",
+    "@reportAlreadySent": {
+        "description": "Report refused: one per donor per request"
+    },
+    "signInHowItWorks": "How it works",
+    "@signInHowItWorks": {
+        "description": "Sign-in footer link: reopens the intro slides without resetting onboarding"
+    },
+    "signInPrivacy": "Privacy",
+    "@signInPrivacy": {
+        "description": "Sign-in footer link: opens the privacy policy in the browser. Short on purpose, the footer is narrow"
+    },
+    "aboutHelpCta": "About & help",
+    "@aboutHelpCta": {
+        "description": "Sign-in footer link and Me tab row: opens the About screen (who made the app, questions, version)"
+    },
+    "aboutTitle": "About LifeLink",
+    "@aboutTitle": {
+        "description": "About screen app bar title"
+    },
+    "aboutPurpose": "LifeLink connects patients and families who need blood with nearby voluntary donors whose blood type matches.",
+    "@aboutPurpose": {
+        "description": "About screen: one-line statement of what the app is for"
+    },
+    "aboutDisclaimer": "LifeLink KH helps connect donors and patients. It does not replace the National Blood Transfusion Center or medical advice.",
+    "@aboutDisclaimer": {
+        "description": "About screen, under the purpose line: medical disclaimer (DEC-019). Same text as the portal footer, app.disclaimer"
+    },
+    "aboutMadeByTitle": "Who made LifeLink",
+    "@aboutMadeByTitle": {
+        "description": "About screen section heading"
+    },
+    "aboutMadeBy": "Group 2, Cross-Platform Mobile App Development course.",
+    "@aboutMadeBy": {
+        "description": "About screen: the team credit. Course name kept in English in both languages"
+    },
+    "aboutFaqTitle": "Questions",
+    "@aboutFaqTitle": {
+        "description": "About screen section heading above the FAQ"
+    },
+    "faqAlertQ": "Who gets alerted about a request?",
+    "@faqAlertQ": {
+        "description": "FAQ question; the answer is introAlertBody"
+    },
+    "faqEligibleQ": "How often can I donate?",
+    "@faqEligibleQ": {
+        "description": "FAQ question; the answer is introEligibleBody"
+    },
+    "faqLocationQ": "Who can see my location?",
+    "@faqLocationQ": {
+        "description": "FAQ question; the answer is donorLocationPrivacy"
+    },
+    "faqMoneyQ": "Does it cost money?",
+    "@faqMoneyQ": {
+        "description": "FAQ question; the answer is moneyNotice"
+    },
+    "faqDeleteQ": "How do I delete my account?",
+    "@faqDeleteQ": {
+        "description": "FAQ question"
+    },
+    "faqDeleteA": "Open the “{tab}” tab and tap “{action}”.",
+    "@faqDeleteA": {
+        "description": "FAQ answer. tab = dashboardTabMe, action = accountDeleteCta, so the answer names the labels the user will actually see",
+        "placeholders": {
+            "tab": {
+                "type": "String"
+            },
+            "action": {
+                "type": "String"
+            }
+        }
+    },
+    "appVersionLabel": "Version {version} (build {build})",
+    "@appVersionLabel": {
+        "description": "About screen and Me tab: the installed version name and build number",
+        "placeholders": {
+            "version": {
+                "type": "String"
+            },
+            "build": {
+                "type": "String"
+            }
+        }
+    },
+    "introDone": "Done",
+    "@introDone": {
+        "description": "Intro carousel, last slide, when reopened from How it works: closes it and goes back"
+    },
+    "aboutContactTitle": "Contact",
+    "@aboutContactTitle": {
+        "description": "About screen section heading. Same wording as the portal's privacy page (privacy.contactHeading)"
+    },
+    "aboutContactBody": "Questions, a copy of your data, or a deletion request:",
+    "@aboutContactBody": {
+        "description": "About screen, above the support email. Same wording as the portal's privacy page (privacy.contactBody)"
+    },
+    "aboutContactCopied": "Email address copied.",
+    "@aboutContactCopied": {
+        "description": "Snackbar when no mail app could open the address, so it was copied instead"
+    },
+    "avatarChangeLabel": "Change avatar",
+    "@avatarChangeLabel": {
+        "description": "Me tab: accessibility label on the profile avatar, which opens the picker"
+    },
+    "avatarPickerTitle": "Choose your avatar",
+    "@avatarPickerTitle": {
+        "description": "Title of the avatar picker sheet"
+    },
+    "avatarMale": "Male",
+    "@avatarMale": {
+        "description": "Avatar picker: male faces"
+    },
+    "avatarFemale": "Female",
+    "@avatarFemale": {
+        "description": "Avatar picker: female faces"
+    },
+    "avatarShuffle": "Show other faces",
+    "@avatarShuffle": {
+        "description": "Avatar picker: deals a new grid of random faces"
+    },
+    "avatarOptionLabel": "Avatar {index}",
+    "@avatarOptionLabel": {
+        "description": "Avatar picker: accessibility label of one face",
+        "placeholders": {
+            "index": {
+                "type": "int"
+            }
+        }
+    },
+    "signingOut": "Signing out…",
+    "@signingOut": {
+        "description": "Me tab: the sign-out row while sign-out is in progress, next to a spinner"
+    },
+    "matchRequestClosed": "This request no longer needs donors. Thank you for looking.",
+    "@matchRequestClosed": {
+        "description": "Alert detail: shown instead of Accept/Decline when the request was fulfilled or cancelled before the donor answered"
+    },
+    "notificationsTitle": "Notifications",
+    "@notificationsTitle": {
+        "description": "Title of the notifications screen opened from the bell on Home"
+    },
+    "notificationsBellTooltip": "Notifications",
+    "@notificationsBellTooltip": {
+        "description": "Tooltip and screen-reader label for the bell icon on Home"
+    },
+    "notificationsUnreadLabel": "{count, plural, =1{1 unread notification} other{{count} unread notifications}}",
+    "@notificationsUnreadLabel": {
+        "description": "Screen-reader label for the bell when it has a badge",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "notificationsEmptyTitle": "No notifications yet",
+    "@notificationsEmptyTitle": {
+        "description": "Notifications screen with nothing in it: heading"
+    },
+    "notificationsEmptyBody": "Urgent requests near you, and news about requests you post, will appear here.",
+    "@notificationsEmptyBody": {
+        "description": "Notifications screen with nothing in it: explanation"
+    },
+    "notificationsLoadFailed": "Couldn't load notifications. Pull down to try again.",
+    "@notificationsLoadFailed": {
+        "description": "Notifications screen when the inbox could not be read"
+    },
+    "splashLoading": "Loading…",
+    "@splashLoading": {
+        "description": "Screen-reader label for the spinner on the launch screen while the saved sign-in is restored"
     }
 }

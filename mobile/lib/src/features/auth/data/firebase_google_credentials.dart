@@ -2,15 +2,15 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../domain/google_credentials.dart';
+import '../domain/reauthentication.dart';
 
 /// The real [GoogleCredentials]: Google account chooser → Firebase session → Firebase
 /// ID token.
 ///
 /// Three sharp edges, all of them silent failures if got wrong:
 ///
-/// 1. **The token sent to our backend is the Firebase one**, minted by
-///    `User.getIdToken()`. The Google ID token is only the credential used to open the
-///    Firebase session; our verifier would reject it on the issuer check.
+/// 1. **The token returned is the Firebase one**, minted by `User.getIdToken()`. The
+///    Google ID token is only the credential used to open the Firebase session.
 /// 2. **A cancelled account chooser is a `GoogleSignInException` in google_sign_in 7**,
 ///    not a `null` return. Letting it propagate would render "sign-in failed" every time
 ///    a user changes their mind.
@@ -19,6 +19,10 @@ import '../domain/google_credentials.dart';
 ///    in the Firebase console. `docs/scope.md` calls this the single most common wasted
 ///    afternoon on a project of this shape, so it throws with the diagnosis rather than
 ///    returning null and looking like a cancel.
+/// 4. **Not every `canceled` is the user.** On Android, Credential Manager reports Play
+///    services' `[16] Account reauth failed.` — what a signing SHA-1 missing from the
+///    Firebase console produces — with the same `canceled` code as a dismissed chooser.
+///    Read as a cancel, the button just silently did nothing, every time.
 final class FirebaseGoogleCredentials implements GoogleCredentials {
     FirebaseGoogleCredentials({
         FirebaseAuth? auth,
@@ -54,7 +58,7 @@ final class FirebaseGoogleCredentials implements GoogleCredentials {
         try {
             account = await _google.authenticate();
         } on GoogleSignInException catch (error) {
-            if (error.code == GoogleSignInExceptionCode.canceled) return null;
+            if (isUserCancel(error)) return null;
             // Anything else is a real failure — misconfiguration, no activity, or an
             // interrupted flow. The service above turns it into a Failure; it must not be
             // mistaken for a cancel.
@@ -73,21 +77,50 @@ final class FirebaseGoogleCredentials implements GoogleCredentials {
         final credentials = await _auth.signInWithCredential(
             GoogleAuthProvider.credential(idToken: googleIdToken),
         );
-        // Our session JWT is minted from this, and from nothing the client sends.
         return credentials.user?.getIdToken();
     }
 
     @override
-    Future<String?> idToken({bool forceRefresh = false}) async {
-        final user = _auth.currentUser;
-        if (user == null) return null;
+    Future<SignInProvider?> currentProvider() async {
+        final user = await _auth.authStateChanges().first;
+        final providers = user?.providerData.map((info) => info.providerId).toSet() ?? const {};
+        if (providers.contains(GoogleAuthProvider.PROVIDER_ID)) return SignInProvider.google;
+        if (providers.contains(FacebookAuthProvider.PROVIDER_ID)) return SignInProvider.facebook;
+        return null;
+    }
+
+    @override
+    Future<Reauthentication> reauthenticate() async {
+        final user = await _auth.authStateChanges().first;
+        if (user == null) throw StateError('No Firebase user to re-authenticate.');
+        await _ensureInitialized();
+
+        final GoogleSignInAccount account;
         try {
-            return await user.getIdToken(forceRefresh);
-        } on FirebaseAuthException catch (_) {
-            // `user-token-expired`, `user-disabled`, `user-not-found` — the credential is
-            // gone. Terminal by ADR 0007, so null rather than a throw.
-            return null;
+            account = await _google.authenticate();
+        } on GoogleSignInException catch (error) {
+            if (isUserCancel(error)) {
+                return Reauthentication.cancelled;
+            }
+            rethrow;
         }
+        final googleIdToken = account.authentication.idToken;
+        if (googleIdToken == null) {
+            throw StateError('Google returned no ID token on re-authentication.');
+        }
+        return reauthenticateFirebaseUser(
+            user,
+            GoogleAuthProvider.credential(idToken: googleIdToken),
+        );
+    }
+
+    @override
+    Future<String?> currentUid() async {
+        // The first auth-state event, not `currentUser`: the stream answers once the SDK
+        // has finished restoring its persisted user, so a cold start cannot read the
+        // not-yet-restored null and throw away a good session.
+        final user = await _auth.authStateChanges().first;
+        return user?.uid;
     }
 
     @override
@@ -99,3 +132,31 @@ final class FirebaseGoogleCredentials implements GoogleCredentials {
         await _auth.signOut();
     }
 }
+
+/// Re-authenticates [user] with [credential] and forces a fresh ID token, for both
+/// providers.
+///
+/// `reauthenticateWithCredential`, never `signInWithCredential`: the latter switches to
+/// whatever account the chooser returned, and a deletion that follows would erase *that*
+/// account. The forced `getIdToken(true)` is belt and braces — the callable attaches the
+/// cached token, and this makes sure the cached one is the token with the new `auth_time`.
+Future<Reauthentication> reauthenticateFirebaseUser(User user, AuthCredential credential) async {
+    try {
+        await user.reauthenticateWithCredential(credential);
+    } on FirebaseAuthException catch (error) {
+        if (error.code == 'user-mismatch') return Reauthentication.differentAccount;
+        if (error.code == 'network-request-failed') return Reauthentication.networkUnavailable;
+        rethrow;
+    }
+    await user.getIdToken(true);
+    return Reauthentication.confirmed;
+}
+
+/// Whether [error] is the user dismissing the Google account chooser, as opposed to
+/// Google refusing the sign-in. google_sign_in_android maps Play services' status 16
+/// (`CANCELED`) to [GoogleSignInExceptionCode.canceled] whatever its message, so the
+/// `Account reauth failed` variant — an unregistered signing SHA-1 — has to be told
+/// apart by its description.
+bool isUserCancel(GoogleSignInException error) =>
+    error.code == GoogleSignInExceptionCode.canceled &&
+    !(error.description?.toLowerCase().contains('reauth failed') ?? false);

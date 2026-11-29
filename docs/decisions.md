@@ -15,6 +15,7 @@ next: 009
 > | [ADR 0002](tech-lead/adr/0002-auth-google-sign-in.md) | Auth via Google Sign-In, not phone OTP | 2026-08-07 |
 > | [ADR 0003](tech-lead/adr/0003-donor-location-precision.md) | Donor location: district + coarse coordinates no API returns | 2026-08-07 |
 > | [ADR 0004](tech-lead/adr/0004-abo-rh-compatibility-lookup-table.md) | ABO/Rh compatibility as a seeded lookup table | 2026-08-07 |
+> | [ADR 0009](tech-lead/adr/0009-firebase-replaces-spring-boot-and-postgres.md) | Firebase replaces Spring Boot + PostgreSQL (branch `feat/firebase-backend`) | 2026-09-26 |
 
 | ID | Decision | Date |
 |----|----------|------|
@@ -589,3 +590,283 @@ password is `.env` plus a restart, or a hand-set digest. Deliberate limit of the
   — the test that notices if a seeded password ever comes back.
 - `docs/scope.md`'s first debt under "Grown after M7" is closed; the second (donor names on the
   public board, DEC-009) still stands.
+
+## DEC-014 — v1 has no hospital staff: the portal is admin-only
+
+**Date:** 2026-09-26 · **Raised by:** Nem Sothea (Tech Lead / PO) · **Status:** accepted
+
+### Context
+ADR 0009 phase 5 moves the portal onto Firebase. The Spring Boot portal had two staff roles
+(`HOSPITAL`, scoped to one hospital, and `ADMIN`) and a staff-management page with promote,
+create, demote and revoke. Moving all of that onto Firebase meant four callable Functions, a
+hospital-scoped rule on `matches` and `donations`, and a page no pilot user had asked for.
+
+### Decision
+The first version has three kinds of people, not five:
+
+- **Donor** and **requester** — the mobile app, unchanged.
+- **Admin** — the only portal account. Sees every hospital's requests and confirms donations.
+
+No `HOSPITAL` role, no staff-management page, no hospital-scoped reads. An admin is a Firebase Auth
+user with the `ADMIN` claim **and** an `admins/{uid}` record, both written by
+`firebase/seed/admin.mjs` (the `soborey` account, password from `PORTAL_ADMIN_PASSWORD`). The rules
+require both, so deleting the record ends access on the next read. The old `/portal/staff` and
+`/portal/admin` paths redirect to `/portal`.
+
+### What it gives up
+- Hospital staff cannot confirm their own donations; the admin does it for every hospital.
+- Adding or removing an admin is an operator step (seed script, or the Firebase console plus the
+  `admins/{uid}` record), not a page.
+- `PORTAL_STAFF_PASSWORD` and the `calmette`, `tepi` and `july` accounts are not carried to Firebase.
+
+Hospital staff can come back as a v2 decision; the Spring Boot implementation (`AdminService`,
+V13–V15) is the reference for what that needs.
+
+## DEC-015 — An admin approves every request before any donor is alerted
+
+**Date:** 2026-09-26 · **Raised by:** Nem Sothea (Tech Lead / PO) · **Status:** accepted
+
+### Context
+Until now a signed-in user posting a request alerted up to 25 donors at once (ADR 0008). That is
+the fastest possible path, and in a class pilot it was fine. For real use in Cambodia it is also
+the easiest thing to abuse: a fake "urgent" request can send strangers to a hospital, or be a
+pretext for asking donors for money. Nothing checked that the need was real. DEC-014 left one
+portal role, ADMIN, which is the obvious person to check.
+
+### Decision
+A request starts as **`PENDING`**. It is not on the public board and alerts nobody. An admin
+reviews it on the portal, where they can see the patient's blood type, units, urgency, hospital and
+the requester's contact, and either:
+
+- **approves** it → `OPEN`. Matching and the donor alert run then, exactly as before
+  (`onRequestCreated`'s matching moves to a trigger on the `PENDING → OPEN` transition). The
+  requester gets a push: approved, donors are being alerted.
+- **rejects** it → `REJECTED`, with a short reason (1–200 characters) the requester sees in the
+  app and in a push.
+
+The requester can cancel their own request while it is `PENDING` or `OPEN`. The rate limit stays
+at creation, so a flood of requests is closed before it reaches the admin's queue. Only the
+`reviewRequest` callable (admin by claim and record) moves a request out of `PENDING`.
+
+### What it costs
+- **Time.** Every request now waits for a human. PRD metric 2 ("accepted within 60 minutes") is
+  measured from `createdAt`, so review time counts against it, which is the honest way to count it.
+  `npm run metrics` adds a sixth line, median time to review, so the delay is visible.
+- **Someone must be on duty.** A pending request with no admin awake alerts nobody. Before a
+  public launch, decide the review hours and publish them in the app, and consider a hospital
+  partner as a second reviewer (a v2 role; DEC-014 kept v1 admin-only).
+- A request left `PENDING` never expires on its own. `FR-REQUEST-005` (expiry) is still deferred.
+
+## DEC-016 — Account deletion: personal data goes, anonymous counts stay
+
+**Date:** 2026-09-26 · **Raised by:** Nem Sothea (Tech Lead / Security) · **Status:** accepted
+
+### Context
+Google Play requires an app with accounts to let users delete their account in the app and to
+publish a web link for requesting deletion. It is also the right thing to do: LifeLink holds a
+person's name, blood type, district, optional GPS position, phone number (on requests) and push
+token, and blood type is health information. Until now nothing removed any of it.
+
+Deleting everything a person touched would also delete other people's records (a family's
+request, a hospital's donation count) and silently change the PRD metrics the defense quotes. So
+the question is what is personal, and what is only a count.
+
+### Decision
+A signed-in user deletes their own account from the app (**Me → Delete account**). The
+`deleteAccount` callable does it in one pass, and an operator can run the same code for a request
+that came through the web link (`npm run delete-account -- --uid <uid> --project lifelinkkh`).
+
+**Deleted:**
+- `users/{uid}` (name, language, push token) and `donors/{uid}` (name, blood type, district, GPS,
+  last donation date);
+- every `requests/*/private/contact` on their own requests (the requester's name and phone);
+- every `requests/*/acceptedDonors/{uid}` (their name on the public board);
+- the Firebase Auth user — last, so a failure part-way can be retried by the same person.
+
+**Closed:** their own `PENDING` and `OPEN` requests become `CANCELLED` with
+`cancelReason: 'ACCOUNT_DELETED'`. Nobody is left waiting on a family who is gone.
+
+**Withdrawn:** an acceptance on a request that is still `OPEN` is taken back. The match becomes
+`WITHDRAWN`, `acceptedCount` goes down by one, and the family no longer counts on a donor who will
+not come.
+
+**Kept, anonymised:** requests keep their blood type, units, urgency, hospital and timestamps with
+`createdBy` cleared; matches and donations keep their times and outcome with `donorUid` /
+`requesterUid` cleared. These hold no personal data once the user and donor documents are gone,
+and they are what the five PRD metrics count. A match's document id still contains the old uid, a
+random identifier that now points at nothing.
+
+**Refused:** an admin account cannot delete itself from the app. Admins are portal-only and are
+removed by an operator (DEC-014).
+
+**Recent sign-in required.** The callable refuses a token older than five minutes. The app signs
+the user in with Google again right before it calls, so a phone left unlocked on a table cannot be
+used to erase someone's account.
+
+### The web link
+`/{locale}/delete-account` on the portal explains the in-app steps and, for someone who has lost
+the phone, the address to write to. An operator then runs the script. Play accepts a request form
+or address, not an automatic web deletion, and the portal has no Google sign-in to build one on.
+
+## DEC-017 — Admins may sign in to the portal with Google
+
+**Date:** 2026-09-28 · **Raised by:** Nem Sothea (Tech Lead / Security) · **Status:** accepted
+
+### Context
+DEC-014 made the portal admin-only, with a username and password per admin. A password the team
+has to create, store and hand over is the weakest part of that: on the first production deploy
+one was exposed in a chat and the account had to be disabled. Every admin already has a Google
+account, and Google sign-in is already enabled on `lifelinkkh` for the app.
+
+### Decision
+The sign-in page offers **Sign in with Google** next to the password form, for admins only.
+DEC-014 still holds: donors and requesters use the app, and the portal has no sign-up.
+
+- Google Identity Services gives the browser a Google ID token. A Server Action trades it for a
+  Firebase ID token with `signInWithIdp` and sets the same httpOnly session cookie as the
+  password path. The Firebase token never reaches page script.
+- Entry is decided by the ADMIN claim, exactly as for a password. Any Google account can finish
+  the exchange (it is the app's sign-up too), so a non-admin gets a Firebase user with no claim
+  and the page says "not a LifeLink admin".
+- An admin's Google account is granted with
+  `PORTAL_ADMIN_GOOGLE_EMAIL=… npm run seed:admin -- --project lifelinkkh`, after it has signed
+  in with Google once. The script refuses an address with no Google sign-in on it.
+- The button appears only when `GOOGLE_CLIENT_ID` is set, so a deploy without it keeps the
+  password form alone. Google admins see no "Change password" link.
+- `PORTAL_PASSWORD_SIGN_IN=off` removes the password form and makes the server refuse a password
+  sign-in, leaving Google as the only way in. **Production leaves it unset** and offers both,
+  decided 2026-09-28 for the admins' convenience. Unset (the emulators, local development) the form stays, and it also stays whenever
+  `GOOGLE_CLIENT_ID` is missing, so the portal can never end up with no way in.
+
+### Consequences
+A Google account that is also a donor in the app gets admin rights in the app's rules too, because
+the claim sits on the one Firebase user. Use a Google account for admin work that is not also
+used to donate. An admin's access still ends by deleting `admins/{uid}` and disabling the user.
+
+## DEC-018 — No card on the project: the functions run in the portal, Firebase stays on Spark
+
+**Date:** 2026-09-29 · **Raised by:** Nem Sothea (Tech Lead) · **Status:** accepted · **ADR:** [0010](tech-lead/adr/0010-portal-functions-replace-cloud-functions.md)
+
+### Context
+ADR 0009 put the server logic in Cloud Functions, which need the Blaze plan and a card on the
+project. Enabling it on 2026-09-27 cost a $50 card hold and most of a day. LifeLink is a free,
+non-profit class project with a $0 target until 500 users; a card on file is a liability the
+project gains nothing from.
+
+### Decision
+The six Cloud Functions become functions on the portal's own server (Vercel Hobby, `sin1`),
+reached by the app at `POST /api/functions/{name}` with the same callable protocol, and by the
+portal's admin actions in-process. `lifelinkkh` goes to the free Spark plan; the billing account
+is removed. The three Firestore triggers become calls the app makes (`createRequest`,
+`respondToMatch`) or work that runs inside Approve; the rules refuse the writes those calls make
+to every client. The portal holds one credential for this, `FIREBASE_SERVICE_ACCOUNT`.
+
+### Consequences
+- $0 with no card. Nothing on the project can bill.
+- The portal is now on the app's critical path: with it down, a donor cannot post or answer.
+  The offline queue covers a brief outage for answers; a request that cannot be posted says so.
+- An APK from before this decision can no longer post or answer: the first release after it
+  moves `minVersionCode` so those installs are told to update.
+- Sothea's part, once, in this order: set `FIREBASE_SERVICE_ACCOUNT` on Vercel and redeploy; test
+  post → approve → push → accept on two phones; then delete the six old Functions and switch the
+  plan to Spark (`production-checklist.md` Parts A, B and D).
+
+
+## DEC-019 — Guidance follows Cambodian practice; the cooldown waits for the NBTC
+
+**Date:** 2026-09-29 · **Raised by:** Nem Sothea (Tech Lead / PO) · **Status:** accepted —
+phase 1 and phase 2 both built 2026-09-29 (see the amendment at the end) ·
+**Evidence:** [`po/research/2026-09-cambodia-donation-reality.md`](po/research/2026-09-cambodia-donation-reality.md)
+
+### Context
+The research report checked the app against how blood donation actually works in Cambodia. Three
+findings change what the app says:
+
+1. **The cooldown is the US rule.** The app clears every donor after 56 days (`FR-DONOR-002`,
+   PRD FR-03). Cambodian practice as reported is 3 months for men and 4 months for women, which
+   agrees with WHO's 12 and 16 weeks. No primary NBTC document was found online.
+2. **About three-quarters of Cambodian blood is replacement donation.** A family brings relatives
+   of *any* blood type to the blood bank, and the bank issues the patient's type from tested
+   stock. The app never says this, so a family whose relatives are the "wrong" type thinks they
+   cannot help.
+3. **Paid donors and brokers are documented**, and national policy says blood is free to the
+   patient, with only a service fee allowed. The app never says "never pay".
+
+### Decision
+- **Phase 1, now (copy and trust, no rule change):** the app and the website explain how getting
+  blood works for families (any type can replace, free by policy, never pay a broker, do not
+  arrange a close relative's blood straight to the patient). Both say LifeLink never asks for
+  money. Donors see that a request was checked by an admin. The donation guide gains the 45 kg
+  minimum, the 350 ml standard unit, the NBTC's location, when to wait before donating, and a
+  cooldown line that stops promising 56 days. The 56-day rule itself is **not** changed.
+- **Phase 2, after the NBTC call:** replace the 56-day rule with intervals by sex, in the app
+  (`eligibility.dart`) and on the server (`matching.js`, `confirm-donation.js`), through a PRD and
+  `FR-DONOR-002` amendment. Storing sex is new sensitive data: the privacy page changes with it.
+- **Not doing:** family-to-family blood swap matching. It solves nothing replacement at the
+  blood bank does not, and it recreates the stranger-to-stranger deals where brokers hide.
+
+### Consequences
+- Phase 1 copy is informational and says the blood centre decides. It still needs a native Khmer
+  check and the NBTC answers in `po/research/nbtc-confirmation-checklist.md` before a public launch.
+- Until phase 2, the app and the centre can disagree about when a donor may give again. The
+  guide now says so plainly rather than hiding it.
+- Admin review hours (DEC-015 asked for them to be published) are still unset. That is Sothea's
+  decision; the copy says an admin checks every request, not how fast.
+
+### Amendment 2026-09-29 — phase 2 does not wait for the NBTC
+Sothea asked why the NBTC had to approve. It does not: nothing here needs its sign-off, and the
+call only confirms facts. Waiting longer than needed never harms a donor, while the old 56 days
+cleared people 4–9 weeks early, so the safe move was to change the rule now.
+
+- **Interval:** 90 days for men, 120 for women, 120 when sex is not given. That is the reported
+  Cambodian practice (3 and 4 months) and slightly stricter than WHO's 84 and 112 days. If the
+  NBTC gives different numbers, it is a one-line change on each side.
+- **Sex field:** `donors/{uid}.sex`, `'M'`, `'F'` or null, optional, allowed but not required by
+  `firestore.rules` so older APKs keep saving. Visible to the donor and the admin only; the
+  privacy page says so. Asked on the last setup step with "prefer not to say" as a real answer.
+- **Where:** `mobile/.../eligibility.dart` (`cooldownDaysFor`), `frontend/src/server/matching.js`
+  (`cooldownDaysFor`, used by matching and `confirmDonation`'s next-eligible date). Boundary tests
+  on both sides; rules test for the field.
+- **Consequence:** every existing donor without a sex on file now waits 120 days. A man who
+  wants the 90-day interval must add his sex in the profile.
+- **Self-check before Accept:** the accept sheet lists the deferrals a donor can check at home
+  (WHO 2012). Ticking one shows a warning; Accept is never disabled, and nothing ticked is stored.
+- **Report a request:** a donor alerted to a request can report it once (asked for money, looks
+  fake, harassment, other, with an optional note of up to 500 characters) as
+  `reports/{requestId}_{uid}`. Only the admin reads reports, on the portal. Account deletion keeps
+  the reason and removes the reporter and the note (DEC-016).
+- **Deploy:** `firestore.rules` changed (donor `sex`, `reports`). The real `lifelinkkh` project
+  keeps the old rules until they are deployed; until then a new APK's donor save with `sex` and
+  every report are refused there.
+
+
+
+## DEC-020 — Code under Apache-2.0, docs and images under CC BY 4.0
+
+**Date:** 2026-09-30 · **Raised by:** Nem Sothea (Tech Lead) · **Status:** accepted ·
+**Evidence:** [`tech-lead/community-launch-audit.md`](tech-lead/community-launch-audit.md)
+
+### Context
+`NemSothea/LifeLinkKh` is already public, but it has no license. With no license the default is
+all rights reserved: anyone can read the code, but nobody may legally reuse it, fork it or send a
+change. The community launch (`.claude/skills/community-launch/`) needs outside contributors, so a
+license has to come first. The options weighed were MIT, Apache-2.0 and AGPL-3.0.
+
+### Decision
+- **Code** (`frontend/`, `mobile/`, `firebase/`, `scripts/`, CI): **Apache-2.0**. It is as
+  permissive as MIT and adds an explicit patent grant, which NGOs, hospitals and universities
+  tend to prefer. AGPL was rejected because its service clause would deter exactly the partners
+  (a hospital hosting its own portal) the project wants.
+- **Docs, the book, screenshots and images** (`docs/`, `README.md` prose, `docs/assets/`):
+  **CC BY 4.0**.
+- **Copyright holder:** "LifeLink KH contributors".
+- Contributions are accepted under the same terms (inbound = outbound, Apache-2.0 section 5).
+  There is no CLA and no DCO sign-off, to keep a first contribution simple.
+
+### Consequences
+- Phase 1 adds `LICENSE` (Apache-2.0 text), a `NOTICE` file, and a `LICENSE-docs` pointer to
+  CC BY 4.0. The README states the split.
+- Third-party assets keep their own licenses: Kantumruy Pro and Inter are under the SIL OFL.
+  `NOTICE` lists them.
+- Anyone, including a commercial company, may fork the code into a closed product. The team
+  accepts that in exchange for easier adoption.

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -11,6 +12,10 @@ import '../application/request_providers.dart';
 import 'hospital_dropdown.dart';
 import 'request_detail_screen.dart';
 import 'urgency_selector.dart';
+import '../../../core/error/failure.dart';
+import '../../../core/widgets/inline_error.dart';
+import '../../../core/widgets/money_notice.dart';
+import 'blood_guide_screen.dart';
 
 /// `FR-REQUEST-001` — the one-minute urgent-request form.
 ///
@@ -30,7 +35,9 @@ class _RequestFormScreenState extends ConsumerState<RequestFormScreen> {
     final TextEditingController _contactName = TextEditingController();
     final TextEditingController _contactPhone = TextEditingController();
     bool _isSending = false;
-    bool _sendFailed = false;
+    /// Why the last send failed, or null. Kept as the failure, not a flag, so the
+    /// message can say "no connection" when that is what it was.
+    Failure? _sendFailure;
 
     @override
     void dispose() {
@@ -47,8 +54,17 @@ class _RequestFormScreenState extends ConsumerState<RequestFormScreen> {
             context: context,
             builder: (dialogContext) => AlertDialog(
                 title: Text(l10n.requestConfirmTitle),
-                content: Text(
-                    l10n.requestConfirmCompat(draft.patientBloodType?.wireValue ?? ''),
+                // The review line is new with DEC-015: the family must know before they
+                // press Send that no donor hears of it until an admin approves, or the
+                // quiet minutes that follow look like the app failed them.
+                content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                        Text(l10n.requestConfirmCompat(draft.patientBloodType?.wireValue ?? '')),
+                        const SizedBox(height: 12),
+                        Text(l10n.requestConfirmReview, key: const Key('request-confirm-review')),
+                    ],
                 ),
                 actions: [
                     TextButton(
@@ -65,20 +81,22 @@ class _RequestFormScreenState extends ConsumerState<RequestFormScreen> {
             ),
         );
         if (confirmed != true || !mounted) return;
+        HapticFeedback.mediumImpact();
 
         setState(() {
             _isSending = true;
-            _sendFailed = false;
+            _sendFailure = null;
         });
         final result = await ref.read(myRequestsControllerProvider.notifier).create(draft);
         if (!mounted) return;
         switch (result) {
             case Success(value: final created):
                 context.pushReplacement(RequestDetailScreen.routeFor(created.id));
-            case Failed():
+            case Failed(:final failure):
+                HapticFeedback.heavyImpact();
                 setState(() {
                     _isSending = false;
-                    _sendFailed = true;
+                    _sendFailure = failure;
                 });
         }
     }
@@ -97,6 +115,10 @@ class _RequestFormScreenState extends ConsumerState<RequestFormScreen> {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                            // DEC-019: first, because a family whose relatives are the
+                            // "wrong" type may not need a stranger at all.
+                            _BloodGuideLink(label: l10n.bloodGuideCta),
+                            const SizedBox(height: 16),
                             Text(
                                 l10n.requestPatientBloodTypeLabel,
                                 style: Theme.of(context).textTheme.titleSmall,
@@ -192,15 +214,15 @@ class _RequestFormScreenState extends ConsumerState<RequestFormScreen> {
                                 onChanged: controller.setContactPhone,
                             ),
                             const SizedBox(height: 24),
-                            if (_sendFailed)
+                            const MoneyNotice(key: Key('request-form-money-notice')),
+                            const SizedBox(height: 16),
+                            if (_sendFailure != null)
                                 Padding(
                                     padding: const EdgeInsets.only(bottom: 16),
-                                    child: Text(
-                                        l10n.requestCreateFailed,
+                                    child: InlineError(
                                         key: const Key('request-send-failed'),
-                                        style: TextStyle(
-                                            color: Theme.of(context).colorScheme.error,
-                                        ),
+                                        message: l10n.requestCreateFailed,
+                                        error: _sendFailure,
                                     ),
                                 ),
                             SizedBox(
@@ -218,6 +240,30 @@ class _RequestFormScreenState extends ConsumerState<RequestFormScreen> {
                         ],
                     ),
                 ),
+            ),
+        );
+    }
+}
+
+/// A tonal card that opens the family guide. A card, not a text link: on the one screen a
+/// frightened family fills in, "any blood type can help" must be seen, not found.
+class _BloodGuideLink extends StatelessWidget {
+    const _BloodGuideLink({required this.label});
+
+    final String label;
+
+    @override
+    Widget build(BuildContext context) {
+        final scheme = Theme.of(context).colorScheme;
+        return Card(
+            margin: EdgeInsets.zero,
+            color: scheme.secondaryContainer,
+            child: ListTile(
+                key: const Key('request-form-blood-guide'),
+                leading: Icon(Icons.info_outline, color: scheme.onSecondaryContainer),
+                title: Text(label, style: TextStyle(color: scheme.onSecondaryContainer)),
+                trailing: Icon(Icons.chevron_right, color: scheme.onSecondaryContainer),
+                onTap: () => context.push(BloodGuideScreen.path),
             ),
         );
     }

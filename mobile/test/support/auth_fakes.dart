@@ -1,19 +1,22 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lifelink_kh/src/core/database/app_database.dart';
 import 'package:lifelink_kh/src/core/error/failure.dart';
 import 'package:lifelink_kh/src/core/error/result.dart';
 import 'package:lifelink_kh/src/core/location/location_service.dart';
+import 'package:lifelink_kh/src/features/account/domain/account_deletion.dart';
+import 'package:lifelink_kh/src/features/account/domain/account_repository.dart';
+import 'package:lifelink_kh/src/features/auth/application/auth_providers.dart';
+import 'package:lifelink_kh/src/features/auth/application/local_data_eraser.dart';
 import 'package:lifelink_kh/src/features/auth/domain/auth_repository.dart';
 import 'package:lifelink_kh/src/features/auth/domain/auth_session.dart';
 import 'package:lifelink_kh/src/features/auth/domain/auth_user.dart';
 import 'package:lifelink_kh/src/features/auth/domain/facebook_credentials.dart';
 import 'package:lifelink_kh/src/features/auth/domain/google_credentials.dart';
+import 'package:lifelink_kh/src/features/auth/domain/reauthentication.dart';
 import 'package:lifelink_kh/src/features/auth/domain/session_store.dart';
-import 'package:lifelink_kh/src/features/auth/domain/telegram_auth_repository.dart';
-import 'package:lifelink_kh/src/features/auth/domain/telegram_start_session.dart';
 import 'package:lifelink_kh/src/features/auth/domain/user_role.dart';
-import 'package:lifelink_kh/src/features/home/domain/health_repository.dart';
-import 'package:lifelink_kh/src/features/home/domain/health_status.dart';
 import 'package:lifelink_kh/src/features/notify/domain/fcm_token_repository.dart';
 import 'package:lifelink_kh/src/features/donor/domain/blood_type.dart';
 import 'package:lifelink_kh/src/features/donor/domain/district.dart';
@@ -21,6 +24,7 @@ import 'package:lifelink_kh/src/features/donor/domain/donor_profile.dart';
 import 'package:lifelink_kh/src/features/donor/domain/donor_profile_draft.dart';
 import 'package:lifelink_kh/src/features/donor/domain/donor_repository.dart';
 import 'package:lifelink_kh/src/features/donor/domain/eligibility.dart';
+import 'package:lifelink_kh/src/features/notify/application/push_providers.dart';
 import 'package:lifelink_kh/src/features/notify/domain/push_token_source.dart';
 
 /// Fakes at every seam the M3 auth flow crosses, so a widget test drives the real
@@ -29,10 +33,14 @@ import 'package:lifelink_kh/src/features/notify/domain/push_token_source.dart';
 ///
 /// Shared rather than per-file because the sign-in screen test and the router test need the
 /// same set, and two copies would drift.
+/// The Firebase uid [testSession] belongs to, and the one [FakeGoogleCredentials] reports
+/// as signed in — session restore only keeps a session the Firebase user matches.
+const String testUid = '11111111-1111-1111-1111-111111111111';
+
 AuthSession testSession({String token = 'jwt-1', bool isNewAccount = false}) => AuthSession(
     token: token,
     user: AuthUser(
-        id: '11111111-1111-1111-1111-111111111111',
+        id: testUid,
         role: UserRole.donor,
         displayName: 'Sothea',
         isNewAccount: isNewAccount,
@@ -75,55 +83,80 @@ final class FakeSessionStore implements SessionStore {
 final class FakeGoogleCredentials implements GoogleCredentials {
     /// `null` models a dismissed account chooser.
     String? interactiveToken = 'firebase-id-token';
-    String? silentToken = 'firebase-id-token';
+
+    /// The Firebase user on this device. `null` models Firebase signed out underneath a
+    /// stored session.
+    String? uid = testUid;
     bool signedOut = false;
 
     @override
     Future<String?> signIn() async => interactiveToken;
 
     @override
-    Future<String?> idToken({bool forceRefresh = false}) async => silentToken;
+    Future<String?> currentUid() async => uid;
 
     @override
-    Future<void> signOut() async => signedOut = true;
+    Future<void> signOut() async {
+        signedOut = true;
+        uid = null;
+    }
+
+    /// Which provider the Firebase user came from — decides which fake is asked to
+    /// re-authenticate before an account deletion.
+    SignInProvider? provider = SignInProvider.google;
+
+    /// Answers for successive [reauthenticate] calls, in order; once exhausted, every
+    /// further call is [Reauthentication.confirmed]. A queue rather than one value because
+    /// the deletion retry re-authenticates twice and a test may want the two to differ.
+    final List<Reauthentication> reauthOutcomes = [];
+    bool throwOnReauth = false;
+    int reauthCount = 0;
+
+    @override
+    Future<SignInProvider?> currentProvider() async => provider;
+
+    @override
+    Future<Reauthentication> reauthenticate() async {
+        reauthCount++;
+        if (throwOnReauth) throw Exception('platform channel died');
+        return reauthOutcomes.isEmpty ? Reauthentication.confirmed : reauthOutcomes.removeAt(0);
+    }
 }
 
 final class FakeFacebookCredentials implements FacebookCredentials {
     /// `null` models a dismissed Facebook login dialog.
     String? interactiveToken = 'firebase-id-token';
 
+    /// Same queue as `FakeGoogleCredentials.reauthOutcomes`.
+    final List<Reauthentication> reauthOutcomes = [];
+    int reauthCount = 0;
+
     @override
     Future<String?> signIn() async => interactiveToken;
+
+    @override
+    Future<Reauthentication> reauthenticate() async {
+        reauthCount++;
+        return reauthOutcomes.isEmpty ? Reauthentication.confirmed : reauthOutcomes.removeAt(0);
+    }
 }
 
-final class FakeTelegramAuthRepository implements TelegramAuthRepository {
-    Failure? startFailure;
-    Failure? verifyFailure;
-    String deepLink = 'https://t.me/LifeLinkKHbot?start=session-token-1';
-    String sessionToken = 'session-token-1';
+/// The `deleteAccount` callable, scripted. [results] answer successive calls in order;
+/// once exhausted, every call succeeds.
+final class FakeAccountRepository implements AccountRepository {
+    final List<Result<AccountDeletion>> results = [];
+    int calls = 0;
 
-    /// The code `verify` accepts. Anything else fails as `TELEGRAM_CODE_INVALID`
-    /// (`UnauthorizedFailure`), same as the real backend.
-    String validCode = '123456';
-
-    @override
-    Future<Result<TelegramStartSession>> start({required UserRole role}) async {
-        final failure = startFailure;
-        if (failure != null) return Failed(failure);
-        return Success(TelegramStartSession(sessionToken: sessionToken, deepLink: deepLink));
-    }
+    static const AccountDeletion deletion = AccountDeletion(
+        requestsClosed: 1,
+        acceptancesWithdrawn: 2,
+        recordsAnonymised: 5,
+    );
 
     @override
-    Future<Result<AuthSession>> verify({
-        required String sessionToken,
-        required String code,
-    }) async {
-        final failure = verifyFailure;
-        if (failure != null) return Failed(failure);
-        if (code != validCode) {
-            return const Failed(UnauthorizedFailure());
-        }
-        return Success(testSession());
+    Future<Result<AccountDeletion>> deleteAccount() async {
+        calls++;
+        return results.isEmpty ? const Success(deletion) : results.removeAt(0);
     }
 }
 
@@ -153,6 +186,7 @@ final class FakeFcmTokenRepository implements FcmTokenRepository {
 final class FakePushTokenSource implements PushTokenSource {
     String? token = 'fcm-token-1';
     bool permissionGranted = true;
+    int deleteCount = 0;
     final StreamController<String> refreshes = StreamController<String>.broadcast();
 
     @override
@@ -163,14 +197,23 @@ final class FakePushTokenSource implements PushTokenSource {
 
     @override
     Stream<String> tokenRefreshes() => refreshes.stream;
+
+    @override
+    Future<void> deleteToken() async => deleteCount++;
 }
 
-/// The home screen is behind the redirect, so every router test renders it and therefore
-/// needs the health call answered.
-final class FakeHealthRepository implements HealthRepository {
-    @override
-    Future<HealthStatus> fetchStatus() async => const HealthStatus('UP');
-}
+/// `localDataEraserProvider` without a phone: an in-memory database, the test's own
+/// [PushTokenSource], and no Firestore. Any flow that signs out or deletes an account
+/// needs it — the real one opens a SQLite file through `path_provider`.
+Override fakeLocalDataEraser() => localDataEraserProvider.overrideWith((ref) {
+    final database = AppDatabase.memory();
+    ref.onDispose(database.close);
+    return LocalDataEraser(
+        database: database,
+        pushTokens: ref.watch(pushTokenSourceProvider),
+        clearFirestoreCache: () async {},
+    );
+});
 
 /// A donor profile with a live cooldown, so eligibility rendering has both numbers to show.
 DonorProfile testProfile({

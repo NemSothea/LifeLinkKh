@@ -10,6 +10,8 @@ import '../application/donor_providers.dart';
 import '../domain/donor_profile.dart';
 import 'donor_setup_screen.dart';
 import 'eligibility_card.dart';
+import '../../../core/widgets/inline_error.dart';
+import '../domain/donor_sex.dart';
 
 /// The donor's own profile: what is on record, whether they may donate today, and the
 /// availability toggle.
@@ -65,7 +67,10 @@ class DonorProfileScreen extends ConsumerWidget {
         return ListView(
             padding: const EdgeInsets.all(24),
             children: [
-                EligibilityCard(eligibility: profile.eligibility),
+                EligibilityCard(
+                    eligibility: profile.eligibility,
+                    heroTag: EligibilityCard.sharedHeroTag,
+                ),
                 const SizedBox(height: 12),
                 Card(
                     margin: EdgeInsets.zero,
@@ -92,6 +97,15 @@ class DonorProfileScreen extends ConsumerWidget {
                     valueKey: const Key('donor-district-value'),
                 ),
                 _Field(
+                    label: l10n.donorSexLabel,
+                    value: switch (profile.sex) {
+                        DonorSex.male => l10n.donorSexMale,
+                        DonorSex.female => l10n.donorSexFemale,
+                        null => l10n.donorSexUnspecified,
+                    },
+                    valueKey: const Key('donor-sex-value'),
+                ),
+                _Field(
                     label: l10n.donorLastDonationLabel,
                     value: lastDonation == null
                         ? l10n.donorNoDonationYet
@@ -109,11 +123,14 @@ class DonorProfileScreen extends ConsumerWidget {
                         .read(donorProfileControllerProvider.notifier)
                         .setAvailability(value),
                 ),
-                if (ref.watch(donorProfileControllerProvider).hasError)
-                    Text(
-                        l10n.donorSaveFailed,
+                if (ref.watch(donorProfileControllerProvider) case AsyncValue(
+                    hasError: true,
+                    :final error,
+                ))
+                    InlineError(
                         key: const Key('donor-profile-save-failed'),
-                        style: TextStyle(color: Theme.of(context).colorScheme.error),
+                        message: l10n.donorSaveFailed,
+                        error: error,
                     ),
             ],
         );
@@ -165,8 +182,8 @@ class DonorProfileScreen extends ConsumerWidget {
                             textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 16),
-                        // The retry the health screen could not justify: this one refetches
-                        // something the donor cares about.
+                        // A retry earns its place here: it refetches something the donor
+                        // cares about.
                         FilledButton(
                             key: const Key('donor-profile-retry'),
                             onPressed: () => ref.invalidate(donorProfileControllerProvider),

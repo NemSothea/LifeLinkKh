@@ -1,42 +1,55 @@
 # Owned by Tech Lead. There is no DevOps role.
 #
-# Deliberately does NOT run docker compose: the compose file is local-development
-# only (infra-docker.md) and the M2 backend has no authentication.
-#
-# Backend integration tests use Testcontainers. GitHub runners provide Docker, so
-# the tests that SKIP on a machine without Docker actually run here — CI is
-# currently the only place the schema gets verified.
+# Three jobs, one per part of the product (ADR 0009): firebase (rules, plus the portal's server
+# functions — ADR 0010 — because this is the job with the emulators), web (the Next.js portal)
+# and mobile (Flutter). scripts/verify-all.sh runs the same steps locally.
 name: ci
 on:
-  push: { branches: [ main ] }
+  # feat/firebase-backend is the GitHub default branch; without it here a direct push to it
+  # (an admin bypassing the PR rule) runs no checks at all.
+  push: { branches: [ main, feat/firebase-backend ] }
   pull_request: {}
 
 jobs:
-  backend:
+  # ADR 0009: the backend is Firebase. The Security Rules and the portal's server functions
+  # (ADR 0010, frontend/src/server) are tested against the Firestore and Auth emulators, which
+  # are a Java program — hence setup-java.
+  firebase:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
-          # Must match <java.version> in backend/pom.xml.
           java-version: '21'
           distribution: temurin
-          cache: maven
-      - name: verify (spotless check, tests, coverage gate)
-        working-directory: backend
-        run: ./mvnw -B verify
-      - name: upload coverage report
-        if: always()
-        uses: actions/upload-artifact@v4
+      - uses: actions/setup-node@v7
         with:
-          name: jacoco-report
-          path: backend/target/site/jacoco/
-          if-no-files-found: ignore
+          # 22, what Vercel runs the portal's server on.
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            firebase/package-lock.json
+            frontend/package-lock.json
+      # `npm install`, not `npm ci`, for the reason given in the web job: the lockfiles are
+      # generated on macOS and omit Linux-only optional packages.
+      - working-directory: firebase
+        run: npm install --no-audit --no-fund
+      - working-directory: frontend
+        run: npm install --no-audit --no-fund
+      - name: firestore rules
+        working-directory: firebase
+        run: npm run test:rules
+      - name: server functions, unit
+        working-directory: frontend
+        run: npm run test:server
+      - name: server functions against the emulators
+        working-directory: frontend
+        run: npm run test:server:emulator
 
   web:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: check whether frontend/ is scaffolded
         id: scaffolded
         run: |
@@ -46,11 +59,10 @@ jobs:
             echo "yes=false" >> "$GITHUB_OUTPUT"
             echo "::notice::frontend/ not scaffolded yet (M2 step 3) — nothing to check."
           fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.scaffolded.outputs.yes == 'true'
         with:
-          # 22, matching frontend/Dockerfile. Node 20 trips EBADENGINE on deps that
-          # require >=22.
+          # 22. Node 20 trips EBADENGINE on deps that require >=22.
           node-version: '22'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
@@ -74,7 +86,7 @@ jobs:
   mobile:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: check whether mobile/ is scaffolded
         id: scaffolded
         run: |

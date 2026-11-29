@@ -13,6 +13,15 @@ unblocks: V1__init.sql donor_profiles location columns; FR-MATCH-001 distance ra
 > sign this; if the PO disagrees, it is a schema change, and after `V1__init.sql` merges that costs a
 > second migration.
 >
+> **Amended 2026-09-29 (SEC-REVIEW-003 F-11).** Decision 2 said coordinates reach "not the portal,
+> not the requester, not admin". On Firestore (ADR 0009) the rules let the admin read `donors/{uid}`
+> whole — the portal needs the full name to confirm a donation and the counts for its dashboard,
+> and a rule cannot hide one field of a readable document. What holds instead: the portal's REST
+> reads name their fields (`mask.fieldPaths` / `select`) and never ask for `lat`, `lng` or
+> `geohash`, so the coordinates do not leave Firestore for the portal either. The residual is an
+> admin token used outside the portal, which could read them; an admin is the operator, and
+> moving coordinates to an owner-only subdocument is the fix if that ever stops being acceptable.
+>
 > Roster note (2026-08-17): PO moved to Sourn SAVOURN in the role rotation. Any re-review of this
 > decision needs Sourn's signature, not Moeun's.
 
@@ -28,6 +37,16 @@ shapes were on the table:
   Safe, and useless for ranking: a donor 800 m away and one 6 km away sort identically.
 
 Neither is acceptable on its own. The framing was a false choice.
+
+> **AMENDED 2026-09-30 (SEC-REVIEW-005 M-04, OWASP MASVS PRIVACY-1).** A donor's own coordinates
+> are stored at **three decimals (~110 m)** with a **7-character geohash (~150 m cell)**, not the
+> ~1 m (`NUMERIC(8,5)`, 10-character geohash) below. The app stored raw, unrounded fixes — finer
+> than even this ADR allowed — and nothing in matching needs better than 0.5 km, the precision
+> distance is shown at. Rounding happens in the app on every save
+> (`mobile/lib/src/core/location/geohash.dart`, `roundDonorCoordinate`), kept coordinates
+> included, so an older profile is coarsened by its next edit; `firebase/firestore.rules` refuses
+> a geohash longer than 7. Profiles no one edits keep their old precision until a one-off
+> rounding script runs. Hospitals are unchanged: their locations are public.
 
 ## Decision
 

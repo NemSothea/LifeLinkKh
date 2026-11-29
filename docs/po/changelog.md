@@ -2,6 +2,38 @@
 
 Every new/changed FR gets an entry. What + Why are mandatory.
 
+## 2026-09-29 — DEC-019 phase 2: pre-donation self-check and "Report this request"
+- **What:** The accept sheet asks "does any of these apply to you?" (under 45 kg, recent fever,
+  antibiotics, dengue or malaria, tattoo, pregnancy or breastfeeding, surgery or transfusion) and
+  warns if any is ticked, without blocking Accept. Match detail gains a flag action: a donor
+  reports the request to the admin, once, with a reason and an optional note. The admin portal
+  lists reports above the review queue.
+  **Why:** the research found donors travel and get deferred for things they could have checked
+  at home, and nothing let a donor flag a request that asked for money
+  ([research](research/2026-09-cambodia-donation-reality.md) §5–7).
+
+## 2026-09-29 — DEC-019 phase 2: the cooldown is 90 days for men, 120 for women
+- **What:** `FR-DONOR-002` and PRD FR-03 amended. The app and the portal's matching count 90 days
+  for men and 120 for women (120 when sex is not given) instead of 56 for everyone. New optional
+  "Sex" question on the last donor-setup step, shown on the profile; stored as `donors/{uid}.sex`.
+  The donation guide, the web guide and the privacy page say the new numbers.
+  **Why:** 56 days is the US rule; Cambodian centres reportedly ask for 3 and 4 months, in line
+  with WHO, so the app was sending donors back weeks too early. Done without waiting for the
+  NBTC, because a longer wait is the safe side ([DEC-019](../decisions.md) amendment).
+
+## 2026-09-29 — DEC-019 phase 1: guidance that matches how blood works in Cambodia
+- **What:** Research report [`research/2026-09-cambodia-donation-reality.md`](research/2026-09-cambodia-donation-reality.md)
+  and [DEC-019](../decisions.md). The app gains a "How getting blood works" guide for families
+  (any blood type can replace at the blood bank, blood is free by policy, never pay, no direct
+  relative transfusion), linked from the request form, request detail and a no-donors-yet card.
+  Money warnings on the request form and the match screen; a "checked by a LifeLink admin" badge
+  for donors. The donation guide adds 45 kg, 350 ml, the NBTC's location, when to wait before
+  donating, and a cooldown line that says the centre may ask for 3–4 months. The website gets the
+  same family guide at `/{locale}/getting-blood` and loses its "56 days" claim. No rule changed.
+  **Why:** the app told families nothing about replacement donation, which is about three-quarters
+  of Cambodian supply, and told donors a US interval. The rule change is phase 2, after the NBTC
+  confirms it ([checklist](research/nbtc-confirmation-checklist.md)).
+
 ## 2026-09-25 — `FR-NOTIFY-003`: push the requester when a donor accepts
 - **What:** New brief [`BRIEF-NOTIFY-001`](briefs/BRIEF-NOTIFY-001-requester-acceptance-push.md)
   promoted to [`FR-NOTIFY-003`](features/FR-NOTIFY-003-requester-acceptance-push.md). Each

@@ -1,15 +1,34 @@
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
+import Notice from '@/components/Notice';
+import PillLink from '@/components/PillLink';
 import AutoRefresh from '@/components/AutoRefresh';
+import HealthStatus from '@/components/HealthStatus';
+import { getHealth } from '@/lib/api/health';
 import EmptyState from '@/components/EmptyState';
-import LanguageSwitcher from '@/components/LanguageSwitcher';
-import RelativeTime from '@/components/RelativeTime';
-import { hasPortalSession, portalDisplayName, portalRole } from '@/lib/api/session';
-import SignOutButton from '@/components/SignOutButton';
+import {
+    confirmedDonorName,
+    hasPortalSession,
+    portalDisplayName,
+    portalRole,
+} from '@/lib/api/session';
+import AccountMenu from '@/components/AccountMenu';
 import { listPublicRequests } from '@/lib/api/board';
-import { listFulfilledRequests, listOpenRequests, type PortalRequest } from '@/lib/api/portal';
-import { IconAlertTriangle, IconCheck, IconChevron, IconDroplet, IconInbox } from '@/components/icons';
+import {
+    listFulfilledRequests,
+    listOpenRequests,
+    listPendingRequests,
+    listReports,
+    type RequestReport,
+    type PendingRequest,
+    type PortalRequest,
+} from '@/lib/api/portal';
+import { IconAlertTriangle, IconDroplet, IconInbox, IconLogIn } from '@/components/icons';
+import PendingReviewList from './pending-review-list';
 import RequestList, { type RequestViewModel } from './request-list';
+import PageHeader from '@/components/PageHeader';
+import PortalTabs from '@/components/PortalTabs';
+import FulfilledList from './fulfilled-list';
+import { adminNotifications } from '@/lib/notifications';
 
 /**
  * The live board, and the portal, on one page.
@@ -30,13 +49,20 @@ export default async function PortalPage({
     searchParams,
 }: {
     params: Promise<{ locale: string }>;
-    searchParams: Promise<{ confirmError?: string; confirmed?: string }>;
+    searchParams: Promise<{
+        confirmError?: string;
+        confirmed?: string;
+        reviewed?: string;
+        reviewError?: string;
+    }>;
 }) {
     const { locale } = await params;
-    const { confirmError, confirmed } = await searchParams;
+    const { confirmError, confirmed, reviewed, reviewError } = await searchParams;
     const t = await getTranslations('portal');
-    const isStaff = await hasPortalSession();
-    const [role, displayName] = isStaff
+    // `?confirmed=1` only says a confirmation just happened; the name is in a cookie (F-17).
+    const confirmedName = confirmed ? await confirmedDonorName() : null;
+    const isAdmin = await hasPortalSession();
+    const [role, displayName] = isAdmin
         ? await Promise.all([portalRole(), portalDisplayName()])
         : [null, null];
 
@@ -48,10 +74,25 @@ export default async function PortalPage({
     // A signed-out visitor reads the public board instead. Same rows, same counts, minus
     // the write handle — and no "recently fulfilled" section, which is a record of staff
     // work rather than a call for help.
-    const [result, fulfilledResult] = isStaff
-        ? await Promise.all([listOpenRequests(), listFulfilledRequests()])
-        : [await listPublicRequests(), { ok: false } as const];
+    // DEC-015: the review queue is the admin's first job, so it is read with the rest.
+    const [result, fulfilledResult, pendingResult, reportsResult] = isAdmin
+        ? await Promise.all([
+              listOpenRequests(),
+              listFulfilledRequests(),
+              listPendingRequests(),
+              listReports(),
+          ])
+        : [
+              await listPublicRequests(),
+              { ok: false } as const,
+              { ok: false } as const,
+              { ok: false } as const,
+          ];
+    // DEC-019: donors' reports, read with the review queue because acting on them is review work.
+    const reports: RequestReport[] = reportsResult.ok ? reportsResult.data : [];
+    const health = isAdmin ? await getHealth() : null;
     const fulfilled = fulfilledResult.ok ? fulfilledResult.data : [];
+    const pending: PendingRequest[] = pendingResult.ok ? pendingResult.data : [];
     // No cast: the two sources have genuinely different donor shapes, and `sortByUrgency`
     // only reads `urgency`. Casting the public rows to `PortalRequest` is what let a
     // missing `matchId` reach the DOM as `key={undefined}`.
@@ -66,88 +107,194 @@ export default async function PortalPage({
 
     return (
         <main className="mx-auto max-w-4xl p-6 sm:p-10">
-            <header className="mb-8 flex flex-wrap items-end justify-between gap-3">
-                <div>
-                    <p className="text-sm font-semibold tracking-wide text-brand uppercase">
-                        LifeLink KH
-                    </p>
-                    <h1 className="text-3xl font-bold tracking-tight">{t('title')}</h1>
-                </div>
-                <div className="flex items-center gap-3">
-                    {role === 'ADMIN' ? (
-                        <Link
-                            href={`/${locale}/portal/staff`}
-                            data-testid="manage-staff-link"
-                            className="text-sm font-medium text-black/60 underline-offset-4 hover:underline dark:text-white/60"
-                        >
-                            {t('manageStaffCta')}
-                        </Link>
-                    ) : null}
-                    <LanguageSwitcher />
-                    {isStaff ? (
-                        <SignOutButton locale={locale} displayName={displayName} role={role} />
-                    ) : (
-                        // The only thing a visitor is offered. Not a wall in front of the
-                        // board — a door beside it, for the people who have a key.
-                        <Link
-                            href={`/${locale}/sign-in`}
-                            data-testid="staff-sign-in-link"
-                            className="rounded-full border border-black/10 px-3 py-1.5 text-sm font-medium text-black/70 transition-colors hover:bg-black/[0.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:border-white/15 dark:text-white/70 dark:hover:bg-white/[0.05]"
-                        >
-                            {t('staffSignInCta')}
-                        </Link>
-                    )}
+            <PageHeader
+                locale={locale}
+                title={t('title')}
+                notifications={
+                    isAdmin && result.ok
+                        ? adminNotifications(locale, pending, result.data as PortalRequest[])
+                        : undefined
+                }
+                account={
+                    isAdmin ? (
+                        <AccountMenu locale={locale} displayName={displayName} role={role} />
+                    ) : undefined
+                }
+            >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    {isAdmin ? <PortalTabs locale={locale} active="requests" /> : null}
                     {result.ok ? (
                         <div
                             data-testid="portal-summary"
-                            className="flex items-center gap-4 rounded-full border border-black/10 bg-black/[0.02] px-5 py-2 text-sm tabular-nums dark:border-white/15 dark:bg-white/[0.04]"
+                            className="flex items-center gap-2 text-sm tabular-nums"
                         >
-                            <span>
-                                <strong className="text-lg">{requests.length}</strong>{' '}
-                                <span className="text-black/60 dark:text-white/60">{t('openLabel')}</span>
+                            <span className="flex min-h-9 items-center gap-1.5 rounded-full bg-secondary px-3.5">
+                                <strong className="text-base">{requests.length}</strong>
+                                <span className="text-muted-foreground">{t('openLabel')}</span>
                             </span>
                             {criticalCount > 0 ? (
-                                <span className="flex items-center gap-1.5 font-medium text-brand">
+                                <span className="flex min-h-9 items-center gap-1.5 rounded-full bg-brand/10 px-3.5 font-medium text-brand">
                                     <span className="relative flex h-2 w-2">
                                         <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-brand opacity-75" />
                                         <span className="relative inline-flex h-2 w-2 rounded-full bg-brand" />
                                     </span>
-                                    <span className="tabular-nums">{criticalCount}</span> {t('criticalLabel')}
+                                    <strong className="text-base">{criticalCount}</strong>
+                                    {t('criticalLabel')}
                                 </span>
                             ) : null}
                         </div>
                     ) : null}
+                    {isAdmin ? null : (
+                        // The only thing a visitor is offered. Not a wall in front of the
+                        // board — a door beside it, for the people who have a key.
+                        <PillLink
+                            href={`/${locale}/sign-in`}
+                            icon={<IconLogIn />}
+                            testId="staff-sign-in-link"
+                        >
+                            {t('staffSignInCta')}
+                        </PillLink>
+                    )}
                 </div>
-            </header>
+            </PageHeader>
+
+            {/* DEC-019: a visitor reading the board is a family or a would-be donor. Both need
+                to hear "never pay", and where to learn how getting blood actually works. */}
+            {isAdmin ? null : (
+                <div
+                    data-testid="board-guidance"
+                    className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200"
+                >
+                    <p className="min-w-0 flex-1">{t('moneyNotice')}</p>
+                    <PillLink href={`/${locale}/getting-blood`} icon={<IconDroplet />}>
+                        {t('guideLink')}
+                    </PillLink>
+                </div>
+            )}
 
             {result.ok ? (
-                <div className="mb-6 flex justify-end">
-                    <AutoRefresh />
+                <div className="mb-6 flex flex-wrap items-center justify-end gap-x-6 gap-y-2">
+                    {/* The API health line lives here, for the admin — a donor has no use for it. */}
+                    {health ? (
+                        <HealthStatus
+                            reachable={health.ok}
+                            status={health.ok ? health.data.status : undefined}
+                        />
+                    ) : null}
+                    <AutoRefresh intervalMs={isAdmin ? 30_000 : 120_000} />
                 </div>
             ) : null}
 
-            {confirmed ? (
-                <p
-                    data-testid="confirm-donation-success"
-                    className="mb-6 flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                >
-                    <IconCheck className="h-5 w-5 shrink-0" />
-                    {t('confirmSuccess', { name: confirmed })}
-                </p>
+            {confirmedName ? (
+                <Notice tone="success" testId="confirm-donation-success" className="mb-6">
+                    {t('confirmSuccess', { name: confirmedName })}
+                </Notice>
             ) : null}
 
             {confirmError ? (
-                <p
-                    data-testid="confirm-donation-error"
-                    className="mb-6 flex items-center gap-2 rounded-xl border border-red-300 bg-red-50 p-4 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-400"
-                >
-                    <IconAlertTriangle className="h-5 w-5 shrink-0" />
+                <Notice tone="error" testId="confirm-donation-error" className="mb-6">
                     {t('confirmFailed')}
-                </p>
+                </Notice>
+            ) : null}
+
+            {reviewed ? (
+                <Notice tone="success" testId="review-success" className="mb-6">
+                    {reviewed === 'approved' ? t('reviewApproved') : t('reviewRejected')}
+                </Notice>
+            ) : null}
+
+            {reviewError ? (
+                <Notice tone="error" testId="review-error" className="mb-6">
+                    {reviewError === 'gone' ? t('reviewGone') : t('reviewFailed')}
+                </Notice>
+            ) : null}
+
+            {reports.length > 0 ? (
+                <section
+                    data-testid="portal-reports"
+                    className="mb-8 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100"
+                >
+                    <h2 className="flex items-center gap-2 text-lg font-semibold">
+                        <IconAlertTriangle className="h-5 w-5 shrink-0" />
+                        {t('reportsHeading')}
+                        <span className="rounded-full bg-amber-200/70 px-2 text-sm tabular-nums dark:bg-amber-900/60">
+                            {reports.length}
+                        </span>
+                    </h2>
+                    <p className="mt-1 mb-4 text-sm opacity-85">{t('reportsHint')}</p>
+                    <ul className="flex flex-col gap-3">
+                        {reports.map((report) => (
+                            <li
+                                key={report.id}
+                                className="rounded-xl border border-amber-200 bg-white/70 p-3 text-sm dark:border-amber-900 dark:bg-black/20"
+                            >
+                                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                    <strong>
+                                        {t(`reportReason.${report.reason}` as 'reportReason.OTHER')}
+                                    </strong>
+                                    <time
+                                        dateTime={report.createdAt}
+                                        className="text-xs opacity-75 tabular-nums"
+                                    >
+                                        {report.createdAt
+                                            ? new Date(report.createdAt).toLocaleString(
+                                                  locale === 'km' ? 'km-KH' : 'en-GB',
+                                                  { timeZone: 'Asia/Phnom_Penh' },
+                                              )
+                                            : ''}
+                                    </time>
+                                </div>
+                                <p className="mt-1 opacity-85">
+                                    {report.request
+                                        ? `${report.request.patientBloodType} · ${report.request.hospitalName ?? report.requestId} · ${report.request.status}`
+                                        : t('reportRequestGone')}
+                                </p>
+                                <p className="mt-1 italic opacity-85">
+                                    {report.note ?? t('reportNoNote')}
+                                </p>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            ) : null}
+
+            {pending.length > 0 ? (
+                <PendingReviewList
+                    requests={pending}
+                    locale={locale}
+                    copy={{
+                        heading: t('pendingHeading'),
+                        hint: t('pendingHint'),
+                        contactLabel: t('pendingContactLabel'),
+                        approveCta: t('approveCta'),
+                        rejectCta: t('rejectCta'),
+                        approveDialogTitle: t('approveDialogTitle'),
+                        approveDialogBody: t('approveDialogBody'),
+                        approveDialogCta: t('approveDialogCta'),
+                        rejectDialogTitle: t('rejectDialogTitle'),
+                        rejectDialogBody: t('rejectDialogBody'),
+                        rejectReasonLabel: t('rejectReasonLabel'),
+                        rejectReasonPlaceholder: t('rejectReasonPlaceholder'),
+                        rejectDialogCta: t('rejectDialogCta'),
+                        cancelCta: t('cancelCta'),
+                        urgency: {
+                            CRITICAL: t('filterCritical'),
+                            URGENT: t('filterUrgent'),
+                            ROUTINE: t('filterRoutine'),
+                        },
+                        // Interpolated here: a Client Component cannot receive `t()` itself.
+                        unitsLabel: Object.fromEntries(
+                            pending.map((r) => [r.id, t('unitsNeeded', { count: r.unitsNeeded })]),
+                        ),
+                    }}
+                />
             ) : null}
 
             {!result.ok ? (
-                <EmptyState icon={<IconAlertTriangle className="h-8 w-8" />} testId="portal-unreachable">
+                <EmptyState
+                    icon={<IconAlertTriangle className="h-8 w-8" />}
+                    testId="portal-unreachable"
+                >
                     {t('unreachable')}
                 </EmptyState>
             ) : requests.length === 0 ? (
@@ -157,7 +304,7 @@ export default async function PortalPage({
             ) : (
                 <RequestList
                     requests={requestViewModels}
-                    canConfirm={isStaff}
+                    canConfirm={isAdmin}
                     locale={locale}
                     // `.raw()` on the two below, not `t()`: both carry `{placeholder}`
                     // tokens that `RequestList` fills in per row on the client, and
@@ -185,83 +332,20 @@ export default async function PortalPage({
                 />
             )}
 
-            {isStaff && result.ok ? (
-                <FulfilledSection
-                    requests={fulfilled}
+            {isAdmin && result.ok ? (
+                <FulfilledList
+                    rows={fulfilled.map((request) => ({
+                        id: request.id,
+                        patientBloodType: request.patientBloodType,
+                        hospitalName: request.hospital?.name ?? null,
+                        createdAt: request.createdAt,
+                        unitsLabel: t('unitsNeeded', { count: request.unitsNeeded }),
+                    }))}
                     heading={t('fulfilledHeading')}
                     emptyLabel={t('fulfilledEmpty')}
-                    unitsLabelFor={(request) => t('unitsNeeded', { count: request.unitsNeeded })}
                 />
             ) : null}
         </main>
-    );
-}
-
-/**
- * Work already done, kept on screen instead of vanishing.
- *
- * Collapsed by default — the open list is the job; this is the receipt. Newest first,
- * because the question it answers is "did that confirmation go through", asked minutes
- * after the confirmation.
- */
-function FulfilledSection({
-    requests,
-    heading,
-    emptyLabel,
-    unitsLabelFor,
-}: {
-    requests: PortalRequest[];
-    heading: string;
-    emptyLabel: string;
-    unitsLabelFor: (request: PortalRequest) => string;
-}) {
-    const newestFirst = [...requests].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
-    return (
-        <details data-testid="portal-fulfilled" className="group mt-10">
-            <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold text-black/60 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:text-white/60">
-                <IconChevron className="h-4 w-4 transition-transform duration-200 group-open:rotate-180" />
-                <IconCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                {heading}
-                <span className="tabular-nums">({newestFirst.length})</span>
-            </summary>
-
-            {newestFirst.length === 0 ? (
-                <p
-                    data-testid="portal-fulfilled-empty"
-                    className="mt-3 text-sm text-black/50 dark:text-white/50"
-                >
-                    {emptyLabel}
-                </p>
-            ) : (
-                <ul className="mt-3 flex flex-col gap-2">
-                    {newestFirst.map((request) => (
-                        <li
-                            key={request.id}
-                            data-testid={`portal-fulfilled-${request.id}`}
-                            className="flex flex-wrap items-center gap-3 rounded-xl border border-black/10 bg-black/[0.015] px-4 py-3 text-sm dark:border-white/10 dark:bg-white/[0.02]"
-                        >
-                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-600/10 text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                                <IconDroplet className="mr-0.5 -ml-0.5 h-3 w-3 opacity-70" />
-                                {request.patientBloodType}
-                            </span>
-                            <span className="text-black/70 dark:text-white/70">
-                                {unitsLabelFor(request)}
-                            </span>
-                            {request.hospital ? (
-                                <span className="text-black/50 dark:text-white/50">
-                                    {request.hospital.name}
-                                </span>
-                            ) : null}
-                            <RelativeTime
-                                iso={request.createdAt}
-                                className="ml-auto text-xs text-black/45 tabular-nums dark:text-white/45"
-                            />
-                        </li>
-                    ))}
-                </ul>
-            )}
-        </details>
     );
 }
 

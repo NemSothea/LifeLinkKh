@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../core/settings/onboarding_controller.dart';
+import '../core/widgets/route_not_found_screen.dart';
+import '../features/about/presentation/about_screen.dart';
+import '../features/account/presentation/delete_account_screen.dart';
 import '../features/auth/application/auth_providers.dart';
 import '../features/auth/presentation/sign_in_screen.dart';
 import '../features/donation/presentation/donation_guide_screen.dart';
@@ -13,8 +16,10 @@ import '../features/donor/presentation/donor_setup_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/onboarding/presentation/intro_screen.dart';
 import '../features/match/presentation/match_detail_screen.dart';
+import '../features/request/presentation/blood_guide_screen.dart';
 import '../features/request/presentation/request_detail_screen.dart';
 import '../features/request/presentation/request_form_screen.dart';
+import '../features/notify/presentation/notifications_screen.dart';
 
 part 'app_router.g.dart';
 
@@ -29,6 +34,11 @@ part 'app_router.g.dart';
 GoRouter appRouter(AppRouterRef ref) {
     return GoRouter(
         initialLocation: SignInScreen.path,
+        // An address no route matches: our own screen, in the user's language, with a
+        // way home, instead of go_router's English "Page Not Found" and the raw path.
+        errorBuilder: (context, state) => RouteNotFoundScreen(
+            onGoHome: () => GoRouter.of(context).go(HomeScreen.path),
+        ),
         // Re-runs `redirect` when the session changes — on sign-in, on sign-out, and on the
         // terminal 401 that ADR 0007 cannot repair.
         refreshListenable: _AuthListenable(ref),
@@ -50,6 +60,13 @@ GoRouter appRouter(AppRouterRef ref) {
             // never be shown a carousel on the way to the request.
             final seenIntro = ref.read(onboardingControllerProvider);
             if (!signedIn && !seenIntro) return atIntro ? null : IntroScreen.path;
+            // Open to everyone, signed in or not: About, and the intro reopened from "How
+            // it works". Both answer questions someone has *before* trusting the app with
+            // an account, so neither may sit behind the sign-in they are there to explain.
+            final atAbout = state.matchedLocation == AboutScreen.path;
+            final reviewingIntro =
+                atIntro && state.uri.queryParameters[IntroScreen.reviewParam] == '1';
+            if (atAbout || reviewingIntro) return null;
             // Seen it, or signed in: the intro is no longer a place this app can be.
             if (atIntro) return signedIn ? HomeScreen.path : SignInScreen.path;
 
@@ -60,7 +77,13 @@ GoRouter appRouter(AppRouterRef ref) {
         routes: [
             GoRoute(
                 path: IntroScreen.path,
-                builder: (context, state) => const IntroScreen(),
+                builder: (context, state) => IntroScreen(
+                    review: state.uri.queryParameters[IntroScreen.reviewParam] == '1',
+                ),
+            ),
+            GoRoute(
+                path: AboutScreen.path,
+                builder: (context, state) => const AboutScreen(),
             ),
             GoRoute(
                 path: SignInScreen.path,
@@ -90,7 +113,17 @@ GoRouter appRouter(AppRouterRef ref) {
                 path: DonationGuideScreen.path,
                 builder: (context, state) => const DonationGuideScreen(),
             ),
+            // DEC-019: how a family actually gets blood in Cambodia.
+            GoRoute(
+                path: BloodGuideScreen.path,
+                builder: (context, state) => const BloodGuideScreen(),
+            ),
             // M4 — FR-REQUEST-001/002, FR-MATCH-001, FR-NOTIFY-001.
+            // The bell's inbox. Behind the redirect: it is one person's pushes.
+            GoRoute(
+                path: NotificationsScreen.path,
+                builder: (context, state) => const NotificationsScreen(),
+            ),
             GoRoute(
                 path: RequestFormScreen.path,
                 builder: (context, state) => const RequestFormScreen(),
@@ -106,6 +139,13 @@ GoRouter appRouter(AppRouterRef ref) {
                 builder: (context, state) => MatchDetailScreen(
                     matchId: state.pathParameters['matchId']!,
                 ),
+            ),
+            // DEC-016. Behind the redirect like the rest: only a signed-in user has an
+            // account to delete, and a successful deletion is exactly the sign-out that
+            // sends this screen back to sign-in.
+            GoRoute(
+                path: DeleteAccountScreen.path,
+                builder: (context, state) => const DeleteAccountScreen(),
             ),
         ],
     );

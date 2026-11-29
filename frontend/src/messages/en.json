@@ -1,33 +1,48 @@
 {
     "app": {
+        "theme": "Theme",
+        "themeLight": "Light",
+        "themeDark": "Dark",
+        "themeSystem": "Auto (device)",
+        "language": "Language",
         "title": "LifeLink KH",
         "tagline": "Connecting blood donors with the people who need them",
         "portalCardTitle": "Open requests",
-        "portalCardBody": "Every open blood request, the donors who accepted it, and the one write this portal has — confirming a donation.",
-        "adminCardTitle": "Manage staff",
-        "adminCardBody": "Grant portal access to hospital staff and administrators.",
+        "portalCardBody": "See which blood types are needed right now, at which hospital, and how many donors have already said yes.",
         "healthHeading": "API status",
         "healthUp": "API is up",
-        "healthUnreachable": "Cannot reach the API"
+        "healthUnreachable": "Cannot reach the API",
+        "downloadCardTitle": "Get the app",
+        "downloadCardBody": "Free for Android. Register as a donor, or ask for blood for your family.",
+        "copyright": "© {year} LifeLink KH contributors · Apache-2.0",
+        "metaDescription": "LifeLink KH is a free app that connects voluntary blood donors in Phnom Penh with families who urgently need blood.",
+        "guideCardTitle": "How getting blood works",
+        "guideCardBody": "Any blood type in the family can help, blood is free, and what to know before you donate.",
+        "disclaimer": "LifeLink KH helps connect donors and patients. It does not replace the National Blood Transfusion Center or medical advice.",
+        "metaTitle": "LifeLink KH — Find blood donors in Phnom Penh",
+        "handbook": "Handbook"
     },
     "signIn": {
-        "title": "Staff sign-in",
-        "intro": "This portal is for hospital staff and administrators. Donors and requesters use the mobile app.",
+        "title": "Admin sign-in",
+        "intro": "This portal is for LifeLink administrators. Donors and requesters use the mobile app.",
         "usernameLabel": "Username",
         "passwordLabel": "Password",
         "submitCta": "Sign in",
         "submitting": "Signing in…",
         "failed": "Wrong username or password.",
-        "noSelfSignup": "There is no self sign-up. An administrator creates portal accounts.",
+        "noSelfSignup": "There is no self sign-up. Admin accounts are created by the project team.",
         "signOutCta": "Sign out",
         "showPassword": "Show password",
         "hidePassword": "Hide password",
         "rememberUsername": "Remember my username",
         "rememberHint": "Your password is not stored here — let your browser save it when it offers.",
-        "usernamePlaceholder": "e.g. soborey",
+        "usernamePlaceholder": "e.g. nemsothea",
         "passwordPlaceholder": "Your portal password",
         "failedRateLimited": "Too many attempts. Wait a minute and try again.",
-        "failedUnreachable": "Cannot reach the server. Check that the backend is running."
+        "or": "or",
+        "googleFailed": "This Google account is not a LifeLink admin.",
+        "failedUnreachable": "Cannot reach the server. Check your connection and try again.",
+        "accountMenu": "Account"
     },
     "password": {
         "title": "Change password",
@@ -39,7 +54,8 @@
         "submitting": "Changing…",
         "changed": "Password changed.",
         "failedWrongCurrent": "That is not your current password.",
-        "failedTooShort": "Use at least 8 characters.",
+        "failedTooShort": "Use at least 12 characters.",
+        "failedCommon": "That password is on the list of the most common ones. Choose another.",
         "failedMismatch": "The two new passwords do not match.",
         "failedUnchanged": "The new password must be different from the current one.",
         "failed": "Could not change the password.",
@@ -69,7 +85,6 @@
         "noAcceptedDonors": "Nothing waiting on confirmation.",
         "donatedOnLabel": "Donated on",
         "confirmDonationCta": "Confirm donation",
-        "manageStaffCta": "Manage staff",
         "searchPlaceholder": "Search by hospital or blood type",
         "noMatches": "Nothing matches your filter.",
         "filterAll": "All",
@@ -84,60 +99,476 @@
         "statusOpen": "Open",
         "fulfilledHeading": "Recently fulfilled",
         "fulfilledEmpty": "Nothing fulfilled yet.",
-        "staffSignInCta": "Staff sign-in"
+        "staffSignInCta": "Admin sign-in",
+        "pendingHeading": "Waiting for review",
+        "pendingHint": "No donor has been alerted about these yet. Check the need is real — call the family or the hospital — then approve it, or reject it with a reason the requester will see.",
+        "pendingContactLabel": "Requester",
+        "approveCta": "Approve",
+        "rejectCta": "Reject",
+        "approveDialogTitle": "Approve this request?",
+        "approveDialogBody": "Matching donors nearby will get a push alert straight away. This cannot be undone.",
+        "approveDialogCta": "Yes, alert donors",
+        "rejectDialogTitle": "Reject this request?",
+        "rejectDialogBody": "No donor is alerted. The requester sees your reason in the app.",
+        "rejectReasonLabel": "Reason",
+        "rejectReasonPlaceholder": "e.g. The hospital has no record of this patient.",
+        "rejectDialogCta": "Reject request",
+        "reviewApproved": "Request approved. Donors are being alerted.",
+        "reviewRejected": "Request rejected. The requester has been told.",
+        "reviewGone": "That request is no longer waiting — it was cancelled or already reviewed.",
+        "reviewFailed": "Could not review that request. Try again.",
+        "showingLabel": "Showing {from}–{to} of {total}",
+        "previousPage": "Previous page",
+        "nextPage": "Next page",
+        "goToPage": "Page {page}",
+        "guideLink": "How getting blood works",
+        "moneyNotice": "LifeLink never asks for money. Never pay or accept payment for blood: by national policy, it is free.",
+        "reportsHeading": "Reports from donors",
+        "reportsHint": "A donor flagged these requests. Check them, and reject or cancel any that ask for money or look fake.",
+        "reportNoNote": "No note",
+        "reportRequestGone": "Request no longer exists",
+        "reportReason": {
+            "MONEY": "Asked for money or offered to pay",
+            "FAKE": "Looks fake",
+            "HARASSMENT": "Harassment or threats",
+            "OTHER": "Something else"
+        }
     },
     "admin": {
-        "title": "Manage staff",
-        "backToRequests": "Open requests",
-        "adminsOnly": "This page is for administrators only.",
-        "promoted": "{name} now has portal access.",
-        "promoteFailed": "Could not grant access. Check the details and try again.",
-        "currentStaffHeading": "Current staff",
-        "noStaffYet": "No staff accounts yet.",
-        "staffRoleHospital": "Hospital staff",
         "staffRoleAdmin": "Admin",
-        "promoteHeading": "Grant portal access",
-        "promoteHint": "Only people who have already signed in to the app once can be promoted — pick them by name, not by typing an email.",
-        "candidateLabel": "Person",
-        "candidateHint": "Choose who to grant access to",
-        "noCandidates": "Nobody has signed in yet who could be promoted.",
-        "roleLabel": "Access level",
-        "hospitalLabel": "Hospital",
-        "hospitalHint": "Search by hospital name",
-        "submitCta": "Grant access",
-        "noMatches": "No matches.",
-        "staffNoName": "Not signed in yet",
-        "adminNoHospital": "An admin sees every hospital, so there is no hospital to choose.",
-        "selectRequired": "Choose one from the list.",
-        "createHeading": "Create a portal account",
-        "createHint": "For staff who do not use the mobile app — they sign in with a username and password.",
-        "usernameLabel": "Username",
-        "usernameHint": "lowercase, no spaces",
-        "passwordLabel": "Password",
-        "passwordHint": "at least 8 characters",
-        "nameLabel": "Full name",
-        "nameHint": "shown in the staff list",
-        "createCta": "Create account",
-        "created": "Account created for {name}.",
-        "createFailedTaken": "That username is already in use.",
-        "createFailed": "Could not create the account. Check the details and try again.",
-        "revokeCta": "Revoke access",
-        "demoteCta": "Demote to staff",
-        "revokeDialogTitle": "Revoke portal access?",
-        "revokeDialogBody": "'{name}' will lose access to the portal. An account that also uses the mobile app keeps working there as an ordinary donor.",
-        "demoteDialogTitle": "Demote this administrator?",
-        "demoteDialogBody": "'{name}' will become hospital staff and will only see one hospital's requests. Choose which.",
-        "confirmRevokeCta": "Yes, revoke",
-        "confirmDemoteCta": "Yes, demote",
-        "revoked": "Portal access revoked.",
-        "demoted": "{name} is now hospital staff.",
-        "actionFailedSelf": "You cannot change your own access. Ask another administrator.",
-        "actionFailedLastAdmin": "This is the only administrator. Grant another one first.",
-        "actionFailed": "Could not complete that. Try again.",
-        "youLabel": "you",
-        "filterAll": "All",
-        "filterAdmins": "Admins",
-        "filterHospitalStaff": "Hospital staff",
-        "noStaffMatch": "No staff match this filter."
+        "passwordHint": "at least 12 characters"
+    },
+    "deleteAccount": {
+        "title": "Delete your LifeLink account",
+        "inAppHeading": "In the app",
+        "inAppStep1": "Open LifeLink and go to the Me tab.",
+        "inAppStep2": "Tap Delete account and read what will be deleted.",
+        "inAppStep3": "Confirm, then sign in with Google once more. Your account is deleted straight away.",
+        "noAppHeading": "If you can no longer use the app",
+        "noAppBody": "Write to us from the email address of your Google account and ask for your LifeLink account to be deleted. We check that the request is really yours, delete the account, and reply to confirm — usually within 7 days.",
+        "mailSubject": "Delete my LifeLink account",
+        "noEmailConfigured": "The contact address for deletion requests has not been set up yet. Please use the steps in the app.",
+        "whatHeading": "What happens",
+        "whatDeleted": "Deleted: your name, blood type, district, location, push token, and the phone numbers on requests you posted. Your name is removed from the public board.",
+        "whatClosed": "Closed: requests you posted that are still waiting or open. If you had accepted an open request, that acceptance is withdrawn.",
+        "whatKept": "Kept without your name: the fact that a request was made, answered or a donation was confirmed — so hospitals' statistics stay correct. Nothing kept can be traced back to you.",
+        "backCta": "Back to LifeLink",
+        "privacyLink": "Read the privacy policy",
+        "metaDescription": "How to delete your LifeLink KH account and personal data, in the app or by email."
+    },
+    "privacy": {
+        "title": "Privacy policy",
+        "effective": "Effective 29 September 2026",
+        "intro": "LifeLink KH connects people in Phnom Penh who urgently need blood with nearby voluntary donors. It is free, it shows no ads, and it **never sells or rents your information**. This page says exactly what LifeLink collects, who can see it, and how to delete it.",
+        "sections": [
+            {
+                "heading": "Who we are",
+                "paragraphs": [
+                    "LifeLink KH is run by a small volunteer team in Cambodia. \"We\" below means that team. The app and this website use Google Firebase to store data, and Vercel to run the website."
+                ]
+            },
+            {
+                "heading": "What we collect",
+                "items": [
+                    "**Your account:** the name and email address of the Google or Facebook account you sign in with, and your preferred language.",
+                    "**If you register as a donor:** your full name, blood type, district, the date you last gave blood (if you enter it), whether you are available to donate, your sex if you choose to give it (it sets how long you wait between donations), and — only if you allow it — your phone's location when you set up your donor profile.",
+                    "**If you post a request for blood:** the patient's blood type, how many units, how urgent, the hospital, and the contact name and phone number you enter for donors to call.",
+                    "**When you answer a request:** whether you accepted or declined, when, and your distance from the hospital.",
+                    "**When a donation is confirmed by our admin:** the date, the hospital and the request it answered.",
+                    "A notification token, so your phone can receive alerts. **We do not collect your contacts, photos, messages or your location in the background**, and there is no advertising or analytics tracking.",
+                    "**If you report a request:** the reason you chose and any note you write. **Only our admin sees it**, and the family is not told who sent it. If you delete your account, your account and note are removed from the report; the reason is kept."
+                ]
+            },
+            {
+                "heading": "How we use it",
+                "items": [
+                    "To find donors whose blood type is compatible, who are eligible (90 days since their last donation for men, 120 days for women or if sex is not given) and who are near the hospital, and to send them an alert.",
+                    "To tell the person who asked for blood that their request was approved, rejected, or accepted by a donor.",
+                    "To show you when you can donate again.",
+                    "So our admin can check that a request is genuine before any donor is alerted, and record donations the hospital confirms.",
+                    "To count, without names, how many donors registered, how quickly requests were answered and how many donations happened."
+                ]
+            },
+            {
+                "heading": "Who can see what",
+                "items": [
+                    "**Anyone, without signing in,** can see the public board: open requests (blood type, units, urgency, hospital, time) and, for each request, a shortened name (for example \"Nem S.\"), blood type and district of donors who accepted it. Requests waiting for review or rejected are not shown.",
+                    "A donor who accepts a request can see the requester's contact name and phone number, so they can arrange the donation. Apart from the requester and our admin, nobody else can.",
+                    "Your donor profile (blood type, sex, location, last donation) is **visible only to you and our admin**. Other users, including the families asking for blood, cannot see it. Matching reads it on our server.",
+                    "Our admin can see everything above, to review requests, confirm donations and answer deletion requests.",
+                    "Google (Firebase, sign-in, notifications), Facebook (if you sign in with it) and Vercel (the website) process data to provide their services to us. Their own privacy policies apply to what they do with it."
+                ]
+            },
+            {
+                "heading": "Where it is stored",
+                "paragraphs": [
+                    "Our database and server functions run in Google Cloud in Singapore. Sign-in is handled by Google and, if you use it, Facebook, which may process data in other countries. Data is encrypted on its way between your phone, the website and our servers."
+                ]
+            },
+            {
+                "heading": "How long we keep it, and deleting it",
+                "paragraphs": [
+                    "We keep your information while you have an account. You can delete your account at any time in the app: **Me → Delete account**. If you cannot use the app, see the deletion page linked below.",
+                    "Deleting your account removes your profile, blood type, location, notification token and the phone numbers on requests you posted, and your name from the public board. Your open requests are closed, and an acceptance on an open request is withdrawn. We keep records that a request was made, answered or a donation confirmed, with your name and account removed, so that statistics stay correct; these cannot be traced back to you. Deleted data can remain in our backups for **up to 7 days** before it is gone."
+                ]
+            },
+            {
+                "heading": "Your choices",
+                "items": [
+                    "**Location is optional.** You can register as a donor without it; you are then matched by district.",
+                    "You can turn notifications off in your phone's settings, and mark yourself unavailable in the app at any time.",
+                    "You can correct your profile in the app, and ask us for a copy of your information using the contact below."
+                ]
+            },
+            {
+                "heading": "Safety",
+                "paragraphs": [
+                    "**LifeLink never asks donors or families for money.** **Donate only at a hospital or blood center.** LifeLink's count of days between donations is not medical advice; the hospital decides whether you can donate."
+                ]
+            },
+            {
+                "heading": "Age",
+                "paragraphs": [
+                    "LifeLink is for people **aged 18 and over**. We do not knowingly collect information from children. If you believe a child has created an account, contact us and we will delete it."
+                ]
+            },
+            {
+                "heading": "Changes to this policy",
+                "paragraphs": [
+                    "If we change what we collect or who can see it, we will update this page and its date. For a significant change, we will also tell you in the app."
+                ]
+            }
+        ],
+        "contactHeading": "Contact",
+        "contactBody": "Questions, a copy of your data, or a deletion request:",
+        "deleteLink": "How to delete your account",
+        "backCta": "Back to LifeLink",
+        "metaDescription": "What LifeLink KH collects about donors and requesters, who can see it, and how to delete your account."
+    },
+    "download": {
+        "title": "Get the LifeLink app",
+        "intro": "LifeLink is free. It is not on the Play Store yet, so you download it from here and install it yourself. It takes about a minute.",
+        "downloadCta": "Download for Android (APK)",
+        "versionLabel": "Version {version} · Android only",
+        "androidOnly": "Android only",
+        "stepsHeading": "How to install",
+        "step1": "Tap Download above and download the LifeLink APK file.",
+        "step2": "Open the downloaded file. If Android says installing from this source is not allowed, tap Settings and turn on \"Allow from this source\" for your browser, then go back.",
+        "step3": "Tap Install.",
+        "step4": "Open LifeLink and sign in with Google.",
+        "warningHeading": "\"This app may be unsafe\" — why you see it",
+        "warningBody": "Android and Google Play Protect warn about every app that does not come from the Play Store. The warning does not mean something was found in LifeLink. Download it only from this page, and choose \"Install anyway\" if Play Protect asks.",
+        "certLabel": "Signing certificate SHA-256:",
+        "updatesHeading": "Updates",
+        "updatesBody": "The app tells you when a new version is available. Come back to this page, download it again and install it over the old one — you stay signed in and keep your history.",
+        "iphone": "iPhone: not available yet.",
+        "backCta": "Back to LifeLink",
+        "metaDescription": "Download the free LifeLink KH app for Android. Register as a blood donor in Phnom Penh, or ask for blood for your family.",
+        "qrAlt": "QR code that opens this download page on your phone",
+        "qrBody": "On a computer? Scan this with your phone's camera to open this page there, then tap Download.",
+        "verifyHeading": "Check the file (optional)",
+        "verifyBody": "Every release publishes the SHA-256 fingerprint of the APK. If it matches the file you downloaded, the file is exactly the one we built.",
+        "verifyChecksumCta": "SHA-256 fingerprint",
+        "releaseNotesCta": "What's new in this version"
+    },
+    "dashboard": {
+        "tabRequests": "Requests",
+        "tabDashboard": "Dashboard",
+        "title": "Dashboard",
+        "intro": "How LifeLink is doing — for the period you pick.",
+        "filterLabel": "Period",
+        "preset7d": "Last 7 days",
+        "preset30d": "Last 30 days",
+        "presetYear": "This year",
+        "yearLabel": "Year",
+        "fromLabel": "From",
+        "toLabel": "To",
+        "applyCta": "Apply",
+        "periodLabel": "{from} – {to}",
+        "kpiDonors": "Donors registered",
+        "kpiDonorsSub": "{total} in total",
+        "kpiAccepted": "Accepted within 60 min",
+        "kpiAcceptedSub": "{n} of {total} live requests",
+        "kpiMedian": "Median time to first acceptance",
+        "kpiMedianSub": "{n} accepted requests",
+        "kpiDonations": "Confirmed donations",
+        "kpiDonationsSub": "confirmed by the admin",
+        "kpiPush": "Alerts delivered",
+        "kpiPushSub": "{n} of {total} alerts sent",
+        "kpiReview": "Median time to review",
+        "kpiReviewSub": "{n} waiting now",
+        "target": "Target {target}",
+        "minutes": "{n} min",
+        "none": "—",
+        "overTimeTitle": "Requests over time",
+        "overTimeNoteDay": "By outcome, per day",
+        "overTimeNoteMonth": "By outcome, per month",
+        "outcomeFulfilled": "Fulfilled",
+        "outcomeOpen": "Open",
+        "outcomePending": "Waiting for review",
+        "outcomeClosed": "Rejected, cancelled or expired",
+        "bloodTitle": "Blood type: demand and donors",
+        "bloodNote": "Requests in this period · donors available now",
+        "seriesRequests": "Requests",
+        "seriesDonors": "Available donors",
+        "hospitalsTitle": "Requests by hospital",
+        "districtsTitle": "Donors by district",
+        "districtsNote": "All registered donors",
+        "showTable": "Show as table",
+        "empty": "Nothing in this period.",
+        "unreachable": "Could not load the dashboard. Try again.",
+        "colPeriod": "Period",
+        "colBloodType": "Blood type",
+        "colHospital": "Hospital",
+        "colDistrict": "District",
+        "colTotal": "Total",
+        "smallSample": "Small numbers — check the count under each figure before quoting a percentage.",
+        "exportExcel": "Export to Excel",
+        "exportImage": "Download image",
+        "other": "Other",
+        "donorsCenter": "donors",
+        "sheetSummary": "Summary",
+        "colMetric": "Metric",
+        "colValue": "Value",
+        "colDetail": "Detail",
+        "colTarget": "Target",
+        "colShare": "Share",
+        "colRequests": "Requests",
+        "colDonors": "Donors",
+        "tabAppVersion": "App version"
+    },
+    "notifications": {
+        "title": "Notifications",
+        "open": "Notifications, {count} new",
+        "markAllRead": "Mark all as read",
+        "empty": "You're all caught up.",
+        "pendingTitle": "New request to review",
+        "acceptedTitle": "Donor accepted — confirm the donation",
+        "newBadge": "New",
+        "unmatchedTitle": "No donor matched — the family needs help finding blood"
+    },
+    "home": {
+        "howHeading": "How it works",
+        "steps": [
+            {
+                "title": "A family asks for blood",
+                "body": "They post the blood type, how many units and the hospital in the app. Our admin checks that the request is real before any donor is alerted."
+            },
+            {
+                "title": "Matching donors get an alert",
+                "body": "Donors with a compatible blood type, near the hospital, who have not donated recently get a notification on their phone."
+            },
+            {
+                "title": "A donor gives blood at the hospital",
+                "body": "A donor who accepts sees the family's phone number and donates at the hospital or blood center."
+            }
+        ],
+        "safetyHeading": "Stay safe",
+        "safety": [
+            "LifeLink is free. It never asks donors or families for money — if anyone asks you to pay, do not.",
+            "By national policy, blood is free to the patient. Never pay anyone for blood or for a donor.",
+            "Give blood only at a hospital or blood center.",
+            "Download the app only from this website.",
+            "The app's reminders are not medical advice. The hospital decides whether you can donate."
+        ],
+        "aboutHeading": "Who made LifeLink",
+        "aboutBody": "LifeLink KH is a student project by Group 2 of the Cross-Platform Mobile App Development course in Cambodia. It is free and non-commercial: no ads, and your information is never sold. It is not run by a hospital or by the National Blood Transfusion Center.",
+        "teamLabel": "Team",
+        "team": [
+            {
+                "name": "Nem Sothea",
+                "role": "Tech Lead · Mobile app (Flutter)"
+            },
+            {
+                "name": "Moeun Nithvaraman",
+                "role": "Backend & database"
+            },
+            {
+                "name": "Suon Pisey",
+                "role": "Web portal (Next.js)"
+            },
+            {
+                "name": "Sourn Savourn",
+                "role": "Product Supporter"
+            },
+            {
+                "name": "Oun Sreynich",
+                "role": "Quality assurance"
+            },
+            {
+                "name": "Math Rorpheeyah",
+                "role": "Mobile app (Flutter) · Web portal (Next.js) · Product Supporter"
+            }
+        ],
+        "lecturerLabel": "Lecturer:",
+        "lecturer": "Mr. SOK Pongsametrey",
+        "sourceLink": "Source code on GitHub",
+        "contactHeading": "Questions or help",
+        "contactBody": "Call or email us — we answer in Khmer or English."
+    },
+    "appVersion": {
+        "title": "App version",
+        "intro": "Tell every installed app about a new build — and, when an old one must stop running, make it update.",
+        "unreachable": "Could not read the current app version. Try again in a moment.",
+        "currentNone": "Nothing published yet — installed apps show no update notice.",
+        "currentLive": "Live: {name} (build {code}). Builds below {min} must update.",
+        "updatedAt": "Last changed {when}",
+        "versionNameLabel": "Version name",
+        "versionNameHint": "What users see, e.g. 1.0.2.",
+        "versionCodeLabel": "Build number",
+        "versionCodeHint": "The +N in pubspec.yaml's version.",
+        "minCodeLabel": "Minimum build",
+        "minCodeHint": "Older builds are blocked until they update.",
+        "minToLatestCta": "Require this build for everyone",
+        "downloadUrlLabel": "Download link",
+        "downloadUrlHint": "The portal's download page or a direct APK link. Upload the APK first.",
+        "privacyUrlLabel": "Privacy policy link (optional)",
+        "notesEnLabel": "What's new (English, optional)",
+        "notesKmLabel": "What's new (Khmer, optional)",
+        "notesHint": "Shown in the app's update notice.",
+        "submitCta": "Publish",
+        "submitting": "Publishing…",
+        "confirmTitle": "Block older builds?",
+        "confirmBody": "Every phone running a build below {min} will be locked out of LifeLink until it installs the new version — including donors in the middle of a request. Continue only if the old build must stop working.",
+        "confirmCta": "Publish and block",
+        "cancelCta": "Cancel",
+        "saved": "Published. Apps pick it up the next time they open or come back to the foreground.",
+        "badVersionCode": "Build numbers are whole numbers of 1 or more.",
+        "minAboveLatest": "The minimum build cannot be above the newest build — nobody would have anything to update to.",
+        "badVersionName": "Enter a version name of at most 32 characters.",
+        "badDownloadUrl": "The download link must be an https:// web address.",
+        "badPrivacyUrl": "The privacy link must be an https:// web address.",
+        "notesTooLong": "Keep each release note to 500 characters.",
+        "failed": "Could not publish. Check the links are https:// and try again.",
+        "noteUploadFirst": "Publish only after the APK is uploaded: the moment this is saved, every installed app points its users at the download link."
+    },
+    "gettingBlood": {
+        "title": "How getting blood works",
+        "subtitle": "For families of patients, and for donors, in Cambodia",
+        "intro": "In Cambodia, most blood for patients comes from relatives and friends who donate. Here is what families and donors need to know.",
+        "sections": [
+            {
+                "heading": "Any blood type can help",
+                "items": [
+                    "Relatives and friends can donate at the hospital's blood bank or at the National Blood Transfusion Center, **whatever their blood type**.",
+                    "Their blood goes into the tested stock, and the blood bank gives the patient the type they need.",
+                    "Ask the hospital's blood bank how many donors they need from your family."
+                ]
+            },
+            {
+                "heading": "Blood is free",
+                "items": [
+                    "By national policy, **blood is free to the patient**. The hospital may charge a fee for testing and processing. Ask the hospital how much.",
+                    "**Never pay anyone for blood or for a donor.** If someone offers to sell you blood, tell the hospital.",
+                    "**LifeLink never asks for money**, from families or from donors."
+                ]
+            },
+            {
+                "heading": "Blood from close relatives",
+                "items": [
+                    "**Do not arrange for a parent's, child's or sibling's blood to go straight to the patient.** Let them donate to the blood bank. The hospital decides how blood from relatives is used."
+                ]
+            },
+            {
+                "heading": "Before you donate",
+                "items": [
+                    "You need to weigh **at least 45 kg** and usually be **18 to 60 years old**.",
+                    "Have a meal or snack in the **4 hours before**, and drink plenty of water.",
+                    "A standard donation in Cambodia is 350 ml. The whole visit is usually under an hour."
+                ]
+            },
+            {
+                "heading": "Wait before donating if you…",
+                "items": [
+                    "had a fever or felt ill in the **last 2 weeks**",
+                    "took antibiotics in the **last 2 weeks**",
+                    "had dengue or malaria in the **last 6 months**",
+                    "got a tattoo, piercing or acupuncture in the **last 12 months**",
+                    "are pregnant or breastfeeding, or gave birth in the **last 6 months**",
+                    "had surgery or received blood in the **last 12 months**",
+                    "Staff at the centre make the final check. **If you are not sure, ask them before you donate.**"
+                ]
+            },
+            {
+                "heading": "Where to donate",
+                "items": [
+                    "**National Blood Transfusion Center (NBTC):** St 271, next to Khmer-Soviet Friendship Hospital, Phnom Penh. **Walk-ins welcome.**",
+                    "Hospital blood banks and mobile blood drives also collect blood. Watch the Cambodia Blood Service page for dates.",
+                    "After a donation, wait **3 months (men) or 4 months (women)** before the next one. LifeLink counts this for you; the centre makes the final check."
+                ]
+            }
+        ],
+        "source": "Based on Cambodia's national blood policy and WHO guidance. The hospital's blood bank and the NBTC have the final word on their own rules.",
+        "backHome": "Back to home",
+        "metaDescription": "Getting blood for a patient in Cambodia: any family blood type can help, blood is free by policy, never pay a broker, and what donors should know."
+    },
+    "landing": {
+        "navigation": "Main navigation",
+        "aboutNav": "About",
+        "headerDownload": "Get Android app",
+        "eyebrow": "Blood donor coordination · Phnom Penh",
+        "headline": "Be there when someone needs",
+        "headlineAccent": "blood.",
+        "intro": "LifeLink connects families with compatible donors nearby. Requests are reviewed before donors receive an alert.",
+        "download": "Get the Android app",
+        "guide": "Need blood? Start here",
+        "installNote": "Free Android APK · Khmer & English",
+        "reviewed": "Admin-reviewed requests",
+        "free": "Free to use",
+        "contactPrivacy": "Contact shared after acceptance",
+        "appAlt": "LifeLink Android Home screen with donation eligibility, the request blood button, and nearby blood requests.",
+        "appCaption": "The LifeLink Android app · Preview with example requests",
+        "pathways": "For donors and families",
+        "donorTitle": "Want to donate?",
+        "donorBody": "Create a donor profile and receive compatible alerts.",
+        "donorAction": "Get the app",
+        "familyTitle": "Need blood for family?",
+        "familyBody": "Read the guide, then submit a request in the app.",
+        "familyAction": "Read the family guide",
+        "howHeading": "From a request to a connection",
+        "steps": [
+            {
+                "title": "Submit a request",
+                "body": "A family adds the hospital, blood type and units in the app."
+            },
+            {
+                "title": "Review and matching",
+                "body": "An admin reviews it before eligible nearby donors are alerted."
+            },
+            {
+                "title": "Accept and coordinate",
+                "body": "An accepting donor can contact the family and donate at the hospital."
+            }
+        ],
+        "boardHeading": "See current blood requests",
+        "boardBody": "The public board is open to everyone. No account needed.",
+        "boardAction": "Open request board",
+        "boardInvitation": "A small step toward helping someone",
+        "boardDetail": "Visit the board to see current hospital requests, blood types and units needed.",
+        "boardAccess": "Public access · No sign-in required",
+        "safetyHeading": "Built with care. Free to use.",
+        "madeIn": "Made in Cambodia",
+        "finalHeading": "Be there for your community.",
+        "aboutSummary": "A free, non-commercial student project by Group 2. Independent of hospitals and the National Blood Transfusion Center.",
+        "teamSource": "Meet the team & view source",
+        "contactSummary": "Questions? We can help in Khmer or English.",
+        "contactTeam": "Contact the team",
+        "footerNavigation": "Footer navigation",
+        "privacyShort": "Privacy",
+        "deleteShort": "Delete account"
+    },
+    "publicPages": {
+        "downloadEyebrow": "Your next step starts here",
+        "guideEyebrow": "For families & donors",
+        "onThisPage": "In this guide",
+        "requestInApp": "Submit a request in the app",
+        "installTitles": [
+            "Download the APK",
+            "Allow installation",
+            "Install LifeLink",
+            "Sign in and get started"
+        ],
+        "privacyEyebrow": "Your information, your choice",
+        "deleteEyebrow": "You stay in control"
     }
 }

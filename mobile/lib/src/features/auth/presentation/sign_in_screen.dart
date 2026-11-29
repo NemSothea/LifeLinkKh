@@ -1,20 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../l10n/app_localizations.dart';
+import '../../../core/widgets/brand_backdrop.dart';
+import '../../../core/links/link_providers.dart';
 import '../../../core/widgets/brand_badge.dart';
+import '../../../core/widgets/launch_splash.dart';
+import '../../about/application/about_providers.dart';
+import '../../about/presentation/about_screen.dart';
+import '../../onboarding/presentation/intro_screen.dart';
 import '../application/auth_providers.dart';
 import 'auth_failure_message.dart';
-import 'telegram_sign_in_sheet.dart';
 
 /// The only unauthenticated screen in the app.
 ///
-/// Three buttons — Google, Facebook, Telegram (FR-AUTH-004) — but still no password
-/// field and nothing to forget at 03:00. Google and Facebook are both federated and
-/// trade a provider credential for a Firebase session; Telegram is not (ADR 0002 chose
-/// Google specifically to avoid an OTP round-trip, then FR-AUTH-004 reintroduced one for
-/// this one path). `TelegramSignInSheet` is where that OTP entry lives, not here — this
-/// screen only opens it.
+/// Two buttons — Google, and Facebook (FR-AUTH-004) — and no password field, nothing to
+/// forget at 03:00. Both are federated: each trades a provider credential for a Firebase
+/// session, which is the whole of signing in since ADR 0009. Telegram's OTP path went with
+/// the backend it needed.
 ///
 /// Four-state rendering (Week 5): idle, in flight, signed in, and failed — where *failed*
 /// switches on the sealed `Failure` rather than on a message string, so the compiler
@@ -47,12 +52,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         // is `isLoading` with no previous value — the same shape the router's own redirect
         // (`app_router.dart`) checks for "still reading the keystore". Rendering the normal
         // button row here would show both providers as "Signing in..." before anything was
-        // tapped, for every cold start. A neutral splash instead — gone the instant restore
-        // resolves, whichever way.
-        if (auth.isLoading && !auth.hasValue) {
-            return Scaffold(
-                body: Center(child: BrandBadge(color: theme.colorScheme.primary)),
-            );
+        // tapped, for every cold start. The launch splash instead — gone the instant
+        // restore resolves, whichever way.
+        //
+        // Signed in, too: that is this screen on its way out. The router has already sent
+        // the user to Home, and without this the page rebuilt as the full sign-in form for
+        // the length of the transition — a flash of buttons on every cold start.
+        if ((auth.isLoading && !auth.hasValue) || auth.valueOrNull != null) {
+            return const LaunchSplash();
         }
 
         // `isLoading` rather than a `when`: a re-sign-in after a failure keeps the previous
@@ -71,7 +78,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         final bottomInset = MediaQuery.of(context).padding.bottom;
 
         return Scaffold(
-            body: SafeArea(
+            body: BrandBackdrop(
+                child: SafeArea(
                 bottom: false,
                 // Not wrapped in a scroll view: `Expanded` below needs the bounded height
                 // `SafeArea`/`Scaffold` already provide, and a scroll view would hand it
@@ -157,6 +165,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                                 onPressed: inFlight
                                                     ? null
                                                     : () {
+                                                        HapticFeedback.selectionClick();
                                                         setState(
                                                             () => _pending =
                                                                 _PendingProvider.google,
@@ -211,6 +220,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                                 onPressed: inFlight
                                                     ? null
                                                     : () {
+                                                        HapticFeedback.selectionClick();
                                                         setState(
                                                             () => _pending =
                                                                 _PendingProvider.facebook,
@@ -238,31 +248,71 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                             ),
                                         ),
                                         const SizedBox(height: 12),
-                                        SizedBox(
-                                            width: double.infinity,
-                                            child: OutlinedButton.icon(
-                                                key: const Key('sign-in-telegram'),
-                                                // Not tied to `inFlight`: the Telegram flow has
-                                                // its own sheet and its own loading state, and
-                                                // closing this button off while an unrelated
-                                                // Google/Facebook attempt is in flight would
-                                                // strand a donor who changed their mind about
-                                                // which provider to use.
-                                                onPressed: () => showModalBottomSheet<void>(
-                                                    context: context,
-                                                    isScrollControlled: true,
-                                                    builder: (_) => const TelegramSignInSheet(),
-                                                ),
-                                                icon: const Icon(Icons.send_outlined),
-                                                label: Text(l10n.signInWithTelegram),
-                                            ),
-                                        ),
+                                        const _TrustFooter(),
                                     ],
                                 ),
                             ),
                         ],
                     ),
                 ),
+            ),
+        );
+    }
+}
+
+/// What someone checks before trusting an app with an account: how it works, what it
+/// does with their data, who is behind it, and which version this is. Links rather than
+/// content, because this screen does not scroll — each one opens a screen or the
+/// browser, and the panel only grows by one row of links and one line of text.
+///
+/// A `Wrap`, not a `Row`: in Khmer the three labels are wider than a 360 px phone.
+class _TrustFooter extends ConsumerWidget {
+    const _TrustFooter();
+
+    @override
+    Widget build(BuildContext context, WidgetRef ref) {
+        final l10n = AppLocalizations.of(context)!;
+        final theme = Theme.of(context);
+        final version = ref.watch(appVersionProvider).valueOrNull;
+        const linkStyle = ButtonStyle(visualDensity: VisualDensity.compact);
+
+        return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+                Wrap(
+                    alignment: WrapAlignment.center,
+                    children: [
+                        TextButton(
+                            key: const Key('sign-in-how-it-works'),
+                            style: linkStyle,
+                            onPressed: () => context.push(IntroScreen.reviewLocation),
+                            child: Text(l10n.signInHowItWorks),
+                        ),
+                        TextButton(
+                            key: const Key('sign-in-privacy'),
+                            style: linkStyle,
+                            onPressed: () => ref
+                                .read(linkOpenerProvider)
+                                .open(ref.read(privacyUriProvider)),
+                            child: Text(l10n.signInPrivacy),
+                        ),
+                        TextButton(
+                            key: const Key('sign-in-about'),
+                            style: linkStyle,
+                            onPressed: () => context.push(AboutScreen.path),
+                            child: Text(l10n.aboutHelpCta),
+                        ),
+                    ],
+                ),
+                if (version != null)
+                    Text(
+                        'v${version.version} (${version.build})',
+                        key: const Key('sign-in-version'),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                    ),
+            ],
         );
     }
 }
