@@ -20,6 +20,9 @@ issue, DEC or ADR ([`GOVERNANCE.md`](../../GOVERNANCE.md)).
 **Never an emergency line.** LifeLink volunteers can't get blood for anyone through chat. Point
 urgent requests to the app, the hospital, or the National Blood Transfusion Center.
 
+**Running the Facebook page:** pinned post, reply templates, moderation rules, weekly calendar and
+the request-review rota are in [`facebook-playbook.md`](facebook-playbook.md).
+
 ---
 
 ## GitHub Discussions: categories
