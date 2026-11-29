@@ -101,6 +101,7 @@ const config: Config = {
                     items: [
                         { label: 'GitHub', href: REPO },
                         { label: 'Discussions', href: `${REPO}/discussions` },
+                        { label: 'Telegram', href: 'https://t.me/LifeLinkKH' },
                         { label: 'កិច្ចការសម្រាប់អ្នកថ្មី', href: `${REPO}/labels/good%20first%20issue` },
                     ],
                 },

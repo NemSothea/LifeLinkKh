@@ -6,6 +6,7 @@ import styles from './public-site.module.css';
 
 const HANDBOOK_URL = 'https://nemsothea.github.io/LifeLinkKh/';
 const SOURCE_URL = 'https://github.com/NemSothea/LifeLinkKh';
+const TELEGRAM_URL = 'https://t.me/LifeLinkKH';
 
 export default async function SiteFooter({ locale }: { locale: string }) {
     const t = await getTranslations({ locale, namespace: 'app' });
@@ -37,6 +38,14 @@ export default async function SiteFooter({ locale }: { locale: string }) {
                             <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
                                 GitHub
                             </a>
+                            <a
+                                href={TELEGRAM_URL}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                data-testid="site-footer-telegram"
+                            >
+                                Telegram
+                            </a>
                             <Link href={`/${locale}/sign-in`}>{signIn('title')}</Link>
                         </nav>
                         <div className={styles.footerFinePrint}>
@@ -61,6 +70,16 @@ export default async function SiteFooter({ locale }: { locale: string }) {
                             data-testid="site-footer-handbook"
                         >
                             {t('handbook')}
+                        </a>
+                        {' · '}
+                        <a
+                            href={TELEGRAM_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline-offset-4 hover:underline"
+                            data-testid="site-footer-telegram"
+                        >
+                            Telegram
                         </a>
                         {' · '}
                         {copyright}
