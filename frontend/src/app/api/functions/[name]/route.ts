@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { invoke } from '@/server/invoke';
+import { decodeCallableData } from '@/server/callable-wire';
 
 /**
  * `POST /api/functions/{name}` — the app's way to the portal's functions (ADR 0010). Speaks the
@@ -64,7 +65,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ nam
         const text = await request.text();
         if (Buffer.byteLength(text) > MAX_BODY_BYTES) return tooLarge();
         const body = JSON.parse(text) as { data?: unknown } | null;
-        data = body?.data;
+        data = decodeCallableData(body?.data);
     } catch {
         return reply({ error: { status: 'INVALID_ARGUMENT', message: 'Bad request body.' } }, 400);
     }
