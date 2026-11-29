@@ -70,7 +70,7 @@ reuse, fork or contribute to it. Choosing a license is the first blocker for eve
 
 | Item | State |
 |---|---|
-| Telegram group, Facebook page | Telegram group https://t.me/LifeLinkKH (created 2026-11-07); Facebook page not created yet: `[FB_PAGE]` |
+| Telegram group, Facebook page | Telegram group https://t.me/LifeLinkKH (created 2026-11-07); Facebook page https://www.facebook.com/profile.php?id=61597063170228 (linked 2026-11-29) |
 | `docs/community/` | **missing** |
 
 ## Secrets
