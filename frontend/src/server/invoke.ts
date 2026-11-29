@@ -2,6 +2,7 @@ import 'server-only';
 import { serverAuth, serverDb, serverMessaging } from './firebase-admin';
 import { functionNamed } from './functions.js';
 import { HttpsError } from './https-error.js';
+import { checksRevocation } from './token-check.js';
 
 /**
  * Run one portal function as the bearer of an ID token (ADR 0010) — what Cloud Functions'
@@ -57,7 +58,7 @@ async function verify(
 ): Promise<{ uid: string; token: Record<string, unknown> } | null> {
     if (!token) return null;
     try {
-        const decoded = await serverAuth().verifyIdToken(token, true);
+        const decoded = await serverAuth().verifyIdToken(token, checksRevocation());
         return { uid: decoded.uid, token: decoded as unknown as Record<string, unknown> };
     } catch {
         return null;
