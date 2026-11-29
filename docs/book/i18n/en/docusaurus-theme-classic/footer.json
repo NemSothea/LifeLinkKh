@@ -27,6 +27,10 @@
     "message": "Discussions",
     "description": "The label of footer link with label=Discussions linking to https://github.com/NemSothea/LifeLinkKh/discussions"
   },
+  "link.item.label.Telegram": {
+    "message": "Telegram",
+    "description": "The label of footer link with label=Telegram linking to https://t.me/LifeLinkKH"
+  },
   "link.item.label.កិច្ចការសម្រាប់អ្នកថ្មី": {
     "message": "Good first issues",
     "description": "The label of footer link with label=កិច្ចការសម្រាប់អ្នកថ្មី linking to https://github.com/NemSothea/LifeLinkKh/labels/good%20first%20issue"
