@@ -5,7 +5,7 @@
 >
 > Before posting:
 > - Telegram group: https://t.me/LifeLinkKH (created 2026-11-07).
-> - The Facebook page does not exist yet. Hold the Facebook post until it does, then replace `[FB_PAGE]`.
+> - Facebook page: https://www.facebook.com/profile.php?id=61597063170228 (created 2026-11-29). Cover image: `docs/community/facebook-cover.png`.
 > - Replace `[LAUNCH_DATE]` and `[WATCH_PERSON]`.
 > - Khmer reviewed by a native speaker (Nem Sothea) on 2026-11-07. Any new Khmer added here gets `[km-review]` until reviewed.
 > - The disclaimer and no-money lines reuse strings the portal and app already ship
@@ -25,7 +25,7 @@
 | Repository | https://github.com/NemSothea/LifeLinkKh |
 | Good first issues | https://github.com/NemSothea/LifeLinkKh/issues?q=is%3Aopen+label%3A%22good+first+issue%22 |
 | Telegram | https://t.me/LifeLinkKH |
-| Facebook | `[FB_PAGE]` |
+| Facebook | https://www.facebook.com/profile.php?id=61597063170228 |
 
 ---
 
