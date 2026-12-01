@@ -32,26 +32,26 @@ dependencies:
   # whatever the SDK asks for: 0.20.2 on Flutter 3.44.6, ^0.20.3 on newer stables. A caret
   # resolves to exactly 0.20.2 here and still solves on a newer SDK; the old exact pin did
   # not, and broke CI the day stable moved.
-  intl: ^0.20.2
-  firebase_core: ^4.13.0
-  firebase_auth: ^6.5.7
+  intl: ^0.20.3
+  firebase_core: ^5.2.0
+  firebase_auth: ^7.1.0
   google_sign_in: ^7.2.0
   # FR-AUTH-004: Facebook login dialog only — Firebase Auth handles the federated
   # provider server-side, same as Google, so no extra backend dependency.
-  flutter_facebook_auth: ^7.3.2
+  flutter_facebook_auth: ^7.3.3
   # SHA-256 of the Limited Login nonce. On iOS the Facebook SDK returns an OIDC ID token
   # whose `nonce` claim is whatever we hashed; Firebase checks it against the raw value.
   # Already in the lock as a transitive dependency — pinned here because we now call it.
   crypto: ^3.0.8
-  firebase_messaging: ^16.5.0
+  firebase_messaging: ^17.1.0
   # ADR 0009: Firestore is the database. Donor profile, districts and donation history
   # read and write it directly; firebase/firestore.rules decides what each user may touch.
-  cloud_firestore: ^6.10.0
+  cloud_firestore: ^7.2.0
   # DEC-016: the `deleteAccount` callable. Deleting an account touches other people's
   # documents (closing requests, withdrawing acceptances), which the Security Rules rightly
   # refuse to a client — so it is a Function, and this is the only one the app calls.
-  cloud_functions: ^6.5.0
-  flutter_secure_storage: ^10.3.4
+  cloud_functions: ^7.1.0
+  flutter_secure_storage: ^11.2.0
   google_fonts: ^8.2.1
   # M6 (root CLAUDE.md §4): FR-DONOR-001's "use my current location" button. Coordinates only —
   # no google_maps_flutter, no map widget (DEC-004).
@@ -106,7 +106,7 @@ dev_dependencies:
   drift_dev: ^2.22.0
   # In-memory Firestore for the repository tests. It does not evaluate Security Rules —
   # those are tested against the real emulator in firebase/rules-tests/.
-  fake_cloud_firestore: ^4.4.0
+  fake_cloud_firestore: ^4.5.0
   # Makes a fake document throw on demand — how the match tests stand in for a rules refusal.
   mock_exceptions: ^0.8.2
 
