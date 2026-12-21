@@ -870,3 +870,84 @@ license has to come first. The options weighed were MIT, Apache-2.0 and AGPL-3.0
   `NOTICE` lists them.
 - Anyone, including a commercial company, may fork the code into a closed product. The team
   accepts that in exchange for easier adoption.
+
+---
+
+## DEC-021 — HarmonyOS 5.0+ v1: a donor-only client on the Firebase REST APIs, no push
+
+**Date:** 2026-12-21 · **Raised by:** Nem Sothea (Tech Lead / PO) · **Status:** proposed —
+blocked on the device check in *Gate* below · **Evidence:** none yet (see *Gate*)
+
+### Context
+Huawei phones on HarmonyOS 5.0 and later (HarmonyOS NEXT) do not run Android apps. The sideloaded
+APK does not install, and none of the Firebase plugins the app is built on (`firebase_auth`,
+`cloud_firestore`, `firebase_messaging`) has a HarmonyOS implementation. Neither do
+`google_sign_in` or `flutter_facebook_auth`. Supporting these phones means a new client, not a
+port.
+
+Huawei phones that still run Android (EMUI, or HarmonyOS 4 and earlier) are a different and much
+smaller problem: everything but FCM and Google Sign-In works, and the APK installs today. This
+entry is only about HarmonyOS 5.0+.
+
+What carries over:
+- **The backend.** The Firestore REST API, called with a user's Firebase ID token, is judged by
+  `firebase/firestore.rules` exactly as the SDK is. The portal's functions
+  (`POST /api/functions/{name}`, ADR 0010) are plain HTTP. Nothing in `firebase/` or
+  `frontend/src/server/` has to change for v1.
+- **The app's domain layer.** Data access already sits behind interfaces (`AuthRepository`,
+  `PushTokenSource`, `NotificationInboxRepository` and the rest), so REST-backed implementations
+  can be swapped in under the same screens.
+
+### Gate — answer before any build work
+1. **Which OS do Huawei users in Cambodia actually run?** HarmonyOS 5.0+ has shipped mainly on
+   phones sold in China, while global models have shipped with Android-based EMUI. If target
+   users are on EMUI, this entry is withdrawn and the cheaper Android-Huawei work (detect Google
+   Play Services, skip FCM, hide Google Sign-In) is done instead.
+2. **Does the OpenHarmony Flutter fork (`flutter_ohos`) resolve our dependencies?** It trails
+   stable Flutter. Riverpod 2.x, `riverpod_generator`, `go_router` and `intl` must solve against
+   it, or the client cannot share the Dart domain layer and this decision is reopened.
+3. **Open a Huawei developer account (AppGallery Connect) now.** It is needed to sign a build for
+   a real device, and identity verification takes days.
+
+### Decision
+If the gate passes, build a **donor-only** HarmonyOS 5.0+ client with the OpenHarmony Flutter
+fork, reusing the app's Dart domain layer and UI, with Firebase reached over REST.
+
+**In v1:**
+1. **Email/password sign-in** through the Firebase Auth REST API (the only sign-in method with no
+   native SDK). The Email provider is enabled on `lifelinkkh`. The ID token is refreshed with the
+   secure-token endpoint and stored in the platform's secure storage.
+2. **Donor profile and eligibility** (feature 1) via the Firestore REST API.
+3. **Open matched requests with accept/decline.** No push: the list is fetched when the app opens
+   and when it returns to the front. Accept/decline goes through the existing `respondToMatch`.
+4. **Donation history and eligibility status** (feature 3), with the 90/120-day rule of DEC-019.
+5. **Location by the district picker.** GPS only if a HarmonyOS port of `geolocator` works on a
+   real device.
+6. **Khmer and English**, from the existing ARB files.
+7. **Delete account**, through the existing `deleteAccount` function.
+
+**Not in v1:**
+- **Push alerts (Huawei Push Kit).** First item for v2. Needs a Push Kit token type next to the FCM
+  token and a sending branch in `frontend/src/server/push.js`.
+- **Creating requests in the app.** Requesters use the Android app or the website.
+- **Huawei ID, Facebook or Google sign-in.** Huawei ID would need the portal to mint a Firebase
+  custom token: v2 at the earliest.
+- **The offline cache (drift)**, the in-app update check (AppGallery handles updates), and maps.
+
+### Why this and not the alternatives
+- **A native ArkTS app** gives full platform support but shares no code with `mobile/` and doubles
+  every future change. Rejected unless gate item 2 fails.
+- **The public board in the phone's browser** costs nothing and already works, but it has no
+  sign-in for donors, so it cannot record an accept. It stays as the stopgap until v1 ships.
+- **Waiting until Push Kit is ready** delays the whole client for the one feature that needs the
+  most new infrastructure. Shipping without push first proves the REST layer on its own.
+
+### Consequences
+- **No background alerts on HarmonyOS 5.0+ in v1.** A donor sees an urgent request only by opening
+  the app. The app says so on its home screen, and nobody may call this "full Huawei support".
+- **A new toolchain and a second build** to keep green: DevEco Studio, the fork's SDK, Huawei
+  signing. CI coverage for it is not part of v1.
+- **The REST implementations become a second data path.** Its tests run against the Firebase
+  emulators, as the SDK path's do.
+- **Not graded and not an FR.** The course ended in October (W16, 24 Oct); this is post-course
+  community work and changes no milestone.
